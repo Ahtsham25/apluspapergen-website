@@ -10,7 +10,14 @@ type SubjectInfo = { count:number; file:string; mediums:string[] }
 type IndexData = { total:number; classes:Record<string,{total:number;subjects:Record<string,SubjectInfo>}> }
 type Doc = { section:string; class:string; title:string; url:string; pages?:number }
 type Past = { board:string; class:string; subject:string; group:string; type:string; url:string }
-type Page = 'home'|'make'|'past'|'material'|'saved'|'premium'|'esheet'
+type Page = 'home'|'make'|'past'|'pairing'|'smart'|'model'|'test'|'saved'|'premium'|'esheet'
+type DocCat = 'pairing'|'smart'|'model'|'test'
+const DOC_CATS:Record<DocCat,{title:string;icon:string;desc:string}>={
+  pairing:{title:'Pairing Scheme 2027',icon:'🔗',desc:'Chapter-wise MCQ, Short and Long distribution for every class — free to view and download.'},
+  smart:{title:'Smart Syllabus 2026-27',icon:'📘',desc:'Official reduced syllabus — see which topics are included and which are deleted.'},
+  model:{title:'Model Papers',icon:'📄',desc:'Board model papers for Classes 9–12, subject by subject — free.'},
+  test:{title:'Mock Exams & Test Series',icon:'📝',desc:'PECTAA provided test series and mock exam papers for practice — free.'}}
+const DOC_CAT_KEYS:DocCat[]=['pairing','smart','model','test']
 type BoardSec = {label:string;attempt:number;each:number;items:{q:Q;prefix:string|null}[]}
 
 const normType = (t:string) => ['general','exercise_short'].includes(t) ? 'short' : t
@@ -192,9 +199,62 @@ export default function App(){
   const [paperTime,setPaperTime]=useState('')
   const [logo,setLogo]=useState(()=>localStorage.getItem('apg-logo')||'')
   const [viewer,setViewer]=useState<ViewerDoc|null>(null)
+  const [docCls,setDocCls]=useState('all'); const [docQ,setDocQ]=useState('')
+  // ---- Back navigation + scroll restore (phone/browser back steps back, never closes) ----
+  const pageRef=useRef<Page>('home')
+  const navSeqRef=useRef(0)
+  const entryRef=useRef<{id:number;page:Page;overlay:string|null}>({id:0,page:'home',overlay:null})
+  const viewerRef=useRef<ViewerDoc|null>(null)
+  useEffect(()=>{ pageRef.current=page },[page])
+  useEffect(()=>{ viewerRef.current=viewer },[viewer])
+  function restoreScroll(y:number,id:number){
+    const attempt=()=>{ if(entryRef.current.id===id) window.scrollTo(0,y) }
+    requestAnimationFrame(attempt); [60,180,400].forEach(t=>setTimeout(attempt,t)) }
+  function saveScroll(){
+    const cur=entryRef.current
+    try{ history.replaceState({apg:true,id:cur.id,page:cur.page,overlay:cur.overlay,scroll:window.scrollY,viewer:viewerRef.current},'','#'+cur.page) }catch{} }
+  function goPage(next:Page){
+    if(next===pageRef.current&&!entryRef.current.overlay){ window.scrollTo({top:0,behavior:'smooth'}); return }
+    saveScroll()
+    const id=++navSeqRef.current
+    entryRef.current={id,page:next,overlay:null}
+    try{ history.pushState({apg:true,id,page:next,overlay:null,scroll:0},'','#'+next) }catch{}
+    setPreview(false); setEsPreview(false); setViewer(null); setPage(next)
+    if(DOC_CAT_KEYS.includes(next as DocCat)){ setDocCls('all'); setDocQ('') }
+    requestAnimationFrame(()=>window.scrollTo(0,0)); setTimeout(()=>window.scrollTo(0,0),60) }
+  function openOverlay(kind:'preview'|'esheet'|'viewer',doc?:ViewerDoc){
+    saveScroll()
+    const id=++navSeqRef.current
+    entryRef.current={id,page:pageRef.current,overlay:kind}
+    try{ history.pushState({apg:true,id,page:pageRef.current,overlay:kind,scroll:window.scrollY,viewer:doc||null},'','#'+pageRef.current) }catch{}
+    if(kind==='preview') setPreview(true)
+    if(kind==='esheet') setEsPreview(true)
+    if(kind==='viewer'&&doc) setViewer(doc) }
+  function closeOverlay(){
+    if(entryRef.current.overlay){ history.back() }
+    else { setPreview(false); setEsPreview(false); setViewer(null) } }
+  useEffect(()=>{
+    if('scrollRestoration' in history) history.scrollRestoration='manual'
+    const valid:Page[]=['home','make','past','pairing','smart','model','test','saved','premium','esheet']
+    const h=location.hash.replace('#','')
+    const initial:Page=h==='material'?'pairing':(valid.includes(h as Page)?h as Page:'home')
+    entryRef.current={id:0,page:initial,overlay:null}; pageRef.current=initial
+    if(initial!=='home') setPage(initial)
+    try{ history.replaceState({apg:true,id:0,page:initial,overlay:null,scroll:0},'','#'+initial) }catch{}
+    const onPop=(e:PopStateEvent)=>{
+      const st=e.state; if(!st||!st.apg) return
+      entryRef.current={id:st.id,page:st.page,overlay:st.overlay||null}
+      pageRef.current=st.page
+      setPreview(st.overlay==='preview'); setEsPreview(st.overlay==='esheet')
+      setViewer(st.overlay==='viewer'?(st.viewer||null):null)
+      setPage(st.page)
+      restoreScroll(st.scroll||0,st.id) }
+    window.addEventListener('popstate',onPop)
+    return ()=>window.removeEventListener('popstate',onPop)
+  },[])
 
   useEffect(()=>{ fetch(`${BASE}/data/index.json`).then(r=>r.json()).then(setIndex).catch(()=>setErr('Question bank could not be loaded — please check your internet connection.')) },[])
-  useEffect(()=>{ if(page==='material'&&!docs.length) fetch(`${BASE}/docs.json`).then(r=>r.json()).then(setDocs).catch(()=>{})
+  useEffect(()=>{ if((page==='home'||DOC_CAT_KEYS.includes(page as DocCat))&&!docs.length) fetch(`${BASE}/docs.json`).then(r=>r.json()).then(setDocs).catch(()=>{})
     if(page==='past'&&!past.length) fetch(`${BASE}/past_papers.json`).then(r=>r.json()).then(setPast).catch(()=>{}) },[page])
   useEffect(()=>{ localStorage.setItem('apg-institute',institute) },[institute])
   useEffect(()=>{ localStorage.setItem('apg-smart',smart?'1':'0')
@@ -268,7 +328,7 @@ export default function App(){
   }
   function generateBoard(){
     if(!subject){ setNotice('Please select a subject first.'); return }
-    if(!premiumFor(cls)){ setPage('premium'); setNotice('Board Pattern Paper on the website requires Premium.'); return }
+    if(!premiumFor(cls)){ goPage('premium'); setNotice('Board Pattern Paper on the website requires Premium.'); return }
     const pat=patternFor(cls,subject); if(!pat) return
     const all=questions.filter(q=>q.medium===baseMedium&&!(smart&&smartExcluded.has(q.id))&&!/past paper|model paper/i.test(q.section)&&q.chapter_no>0)
     const order=[...new Set(all.map(q=>q.chapter_no))].sort((a,b)=>a-b)
@@ -402,9 +462,9 @@ export default function App(){
     setPremiumPkg(''); setPremiumExp(''); setLoginMsg('You have been logged out.') }
   // ---- E-Sheet ----
   function openESheet(){
-    if(!premiumActive&&esUsed>=5){ setPage('premium'); setNotice('You have used all 5 free E-Sheets — please get Premium for more.'); return }
+    if(!premiumActive&&esUsed>=5){ goPage('premium'); setNotice('You have used all 5 free E-Sheets — please get Premium for more.'); return }
     if(!premiumActive){ const n=esUsed+1; setEsUsed(n); localStorage.setItem('pgEsFreeUsed',String(n)) }
-    setEsPreview(true) }
+    openOverlay('esheet') }
   function savePaper(){
     const item={id:Date.now(),title:`Class ${cls} ${subject}`,date:new Date().toLocaleDateString(),cls,subject,medium,ids:picked.map(q=>q.id),questions:picked}
     const next=[item,...saved].slice(0,50); setSaved(next); localStorage.setItem('apg-saved',JSON.stringify(next)); setNotice('Paper saved.')
@@ -429,9 +489,9 @@ export default function App(){
         {loginMsg&&<p className="loginMsg">{loginMsg}</p>}
       </div>
   )
-  const goPremiumLogin=()=>{ setPage('premium'); setTimeout(()=>document.getElementById('premium-login')?.scrollIntoView({behavior:'smooth',block:'start'}),80) }
+  const goPremiumLogin=()=>{ goPage('premium'); setTimeout(()=>document.getElementById('premium-login')?.scrollIntoView({behavior:'smooth',block:'start'}),80) }
 
-  const nav:[Page,string,string][]=[['home','⌂','Dashboard'],['make','✎','Make Paper'],['past','▤','Past Papers'],['material','▦','Board Material'],['saved','▣','Saved Papers'],['esheet','🫧','E-Sheet'],['premium','♛','Premium Login']]
+  const nav:[Page,string,string][]=[['home','⌂','Dashboard'],['make','✎','Make Paper'],['past','▤','Past Papers'],['pairing','🔗','Pairing Scheme'],['smart','📘','Smart Syllabus'],['model','📄','Model Papers'],['test','📝','Mock Exams & Test Series'],['saved','▣','Saved Papers'],['esheet','🫧','E-Sheet'],['premium','♛','Premium Login']]
 
   return <div className="shell">
     <aside className="side">
@@ -446,7 +506,7 @@ export default function App(){
         <div><h1>{page==='home'?'Welcome, Teacher':nav.find(n=>n[0]===page)?.[2]}</h1>
         <p>{page==='home'?'Board pattern papers, past papers and E-Sheets — all in one place.':'APlusPaperGen by Shami Academy'}</p></div>
         <div className="topBtns"><button className="ghost premiumLoginBtn" onClick={goPremiumLogin}>{premiumActive?'👑 Premium Active':'👑 Premium Login'}</button>
-        <button className="primary" onClick={()=>setPage('make')}>+ New Paper</button></div>
+        <button className="primary" onClick={()=>goPage('make')}>+ New Paper</button></div>
       </motion.header>
       {err&&<div className="alert">{err}</div>}
       {notice&&<div className="notice" onClick={()=>setNotice('')}>{notice} ✕</div>}
@@ -456,8 +516,8 @@ export default function App(){
           <motion.div variants={fadeUp} initial="hidden" animate="show"><span className="eyebrow">PAIRING SCHEME 2027 · PUNJAB BOARDS</span>
           <h2>Make a paper in<br/><em>just minutes.</em></h2>
           <p>Quarter, Half or Full Book — questions are selected automatically according to the board pattern, or pick your own. A print-ready paper with your institute name.</p>
-          <div className="heroBtns"><button className="primary big" onClick={()=>setPage('make')}>Start Making a Paper →</button>
-          <button className="ghost big" onClick={()=>setPage('past')}>View Past Papers</button></div></motion.div>
+          <div className="heroBtns"><button className="primary big" onClick={()=>goPage('make')}>Start Making a Paper →</button>
+          <button className="ghost big" onClick={()=>goPage('past')}>View Past Papers</button></div></motion.div>
           <motion.div className="heroCard" initial={{opacity:0,rotate:6,y:40}} animate={{opacity:1,rotate:0,y:0}} transition={{duration:.8,delay:.25,ease:[.22,1,.36,1]}}><div className="paperMock"><b>{institute||'Your Institute Name'}</b><span>Class 10 · Biology · Board Pattern</span>
             {['Q.1  Multiple Choice Questions  (20)','Q.2  Short Questions  (40)','Q.3  Long Questions  (40)'].map(s=><p key={s}>{s}</p>)}
             <div className="mockLine"/><div className="mockLine short"/></div></motion.div>
@@ -468,19 +528,30 @@ export default function App(){
           <motion.div variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={2}><b>9–12</b><span>Classes</span></motion.div>
           <motion.div variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={3}><b><CountUp to={6}/></b><span>Paper Styles</span></motion.div>
         </section>
+        <h3 className="secTitle">Free Downloads</h3>
+        <div className="catGrid">
+          {DOC_CAT_KEYS.map((k,i)=>{const c=DOC_CATS[k];const n=docs.filter(d=>d.section===k).length
+            return <motion.button key={k} className="catCard" variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={i}
+              whileHover={{y:-6,scale:1.02}} whileTap={{scale:.97}} onClick={()=>goPage(k)}>
+              <span className="catIcon">{c.icon}</span><b>{c.title}</b><p>{c.desc}</p>
+              <small>{n?n+' files · ':''}FREE — View Online →</small></motion.button>})}
+          <motion.button className="catCard" variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={4}
+            whileHover={{y:-6,scale:1.02}} whileTap={{scale:.97}} onClick={()=>goPage('past')}>
+            <span className="catIcon">▤</span><b>Past Papers 2026</b>
+            <p>Real 2026 papers from all Punjab boards, Group I &amp; II — free.</p>
+            <small>765 files · FREE — View Online →</small></motion.button>
+          <motion.button className="catCard" variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={5}
+            whileHover={{y:-6,scale:1.02}} whileTap={{scale:.97}} onClick={()=>goPage('esheet')}>
+            <span className="catIcon">🫧</span><b>E-Sheet Maker</b>
+            <p>Bubble sheet with your institute name and logo, print-ready.</p>
+            <small>5 free on the website →</small></motion.button>
+        </div>
         <div className="marquee"><div className="marqueeTrack">{[...Array(2)].map((_,k)=><span key={k}>Biology ✦ Chemistry ✦ Physics ✦ Mathematics ✦ English ✦ Urdu ✦ Islamiyat ✦ Computer Science ✦ Pakistan Studies ✦ Tarjuma-tul-Quran ✦&nbsp;</span>)}</div></div>
         <h3 className="secTitle">Select a Class</h3>
         <div className="classGrid">{['9','10','11','12'].map(c=>
-          <motion.button key={c} className="classCard" variants={fadeUp} initial="hidden" whileInView="show" viewport={{once:true}} custom={+c-9} whileHover={{y:-6,scale:1.02}} whileTap={{scale:.97}} onClick={()=>{setCls(c);setSubject('');setPage('make')}}>
+          <motion.button key={c} className="classCard" variants={fadeUp} initial="hidden" whileInView="show" viewport={{once:true}} custom={+c-9} whileHover={{y:-6,scale:1.02}} whileTap={{scale:.97}} onClick={()=>{setCls(c);setSubject('');goPage('make')}}>
             <b>Class {c}</b><span>{index?.classes[c]?.total.toLocaleString()||''} questions</span>
             <small>{Object.keys(index?.classes[c]?.subjects||{}).length} subjects →</small></motion.button>)}
-        </div>
-        <div className="featureGrid">
-          {[['Board Pattern','MCQ, Short and Long distribution according to Pairing Scheme 2027.'],
-            ['Past & Model Papers','Real 2026 papers from all Punjab boards, free.'],
-            ['E-Sheet Maker','Bubble sheet with your institute name and logo.'],
-            ['Smart Syllabus','Deleted 2026-27 topics are excluded automatically.']].map(([t,d])=>
-            <motion.article key={t} variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} whileHover={{y:-5}}><h4>{t}</h4><p>{d}</p></motion.article>)}
         </div>
       </>}
 
@@ -505,7 +576,7 @@ export default function App(){
           <label>Chapters <small>{premiumFor(cls)?'(👑 Premium — all unlocked)':'(first free, rest Premium)'}</small></label>
           <div className="chapters">{chapterList.map(([no,name],i)=>
             <button key={no} className={chapters.includes(no)?'on':''} onClick={()=>{
-              if(i>0&&!premiumFor(cls)){setPage('premium');setNotice('This chapter requires Premium.');return}
+              if(i>0&&!premiumFor(cls)){goPage('premium');setNotice('This chapter requires Premium.');return}
               setChapters(c=>c.includes(no)?c.filter(x=>x!==no):[...c,no])}}>
               {i>0&&!premiumFor(cls)?'🔒 ':premiumFor(cls)?'👑 ':''}{name}</button>)}</div></>}
           <label>Institute Name</label>
@@ -555,7 +626,7 @@ export default function App(){
             <option value="landscape">Landscape Double</option><option value="boardtable">Board Table (Compact)</option></select>
           <label>Font size: {fontSize}</label>
           <input type="range" min={8} max={24} value={fontSize} onChange={e=>setFontSize(+e.target.value)}/>
-          <button className="primary wide" disabled={!picked.length} onClick={()=>setPreview(true)}>Paper Preview →</button>
+          <button className="primary wide" disabled={!picked.length} onClick={()=>openOverlay('preview')}>Paper Preview →</button>
           <button className="ghost wide" disabled={!picked.length} onClick={savePaper}>Save Paper</button>
           <button className="ghost wide" disabled={!picked.length} onClick={()=>{setPicked([]);setBoardSecs(null)}}>Clear Tray</button>
           {picked.length>0&&<><button className="ghost wide" onClick={()=>setPicked(shuffle(picked))}>🔀 Shuffle Questions</button>
@@ -572,22 +643,32 @@ export default function App(){
           <input placeholder="Search board or subject…" value={pastQ} onChange={e=>setPastQ(e.target.value)}/></div>
         <div className="docGrid">{past.filter(p=>p.class===pastCls&&(!pastQ||(p.board+p.subject).toLowerCase().includes(pastQ.toLowerCase()))).slice(0,120).map((p,i)=>
           <article key={i} className="docCard"><b>{p.subject}</b><span>{p.board} · {p.group} · {p.type}</span>
-            <div className="docBtns"><button className="primary" onClick={()=>setViewer({title:`${p.subject} — ${p.board} · ${p.group} · ${p.type}`,url:p.url})}>👁 View Online</button>
+            <div className="docBtns"><button className="primary" onClick={()=>openOverlay('viewer',{title:`${p.subject} — ${p.board} · ${p.group} · ${p.type}`,url:p.url})}>👁 View Online</button>
             <a className="ghost" href={p.url} download target="_blank" rel="noreferrer">⬇ Download</a></div></article>)}
         </div>{!past.length&&<p className="empty">Loading Past Papers…</p>}</section>}
 
-      {page==='material'&&<section className="panel">
-        {['pairing','smart','model','test'].map(sec=>{const items=docs.filter(d=>d.section===sec); if(!items.length)return null
-          return <div key={sec}><h3 className="secTitle">{{pairing:'Pairing Scheme',smart:'Smart Syllabus 2026-27',model:'Model Papers',test:'PECTAA Provided Test Series'}[sec]}</h3>
+      {DOC_CAT_KEYS.includes(page as DocCat)&&(()=>{const cat=page as DocCat;const c=DOC_CATS[cat]
+        const all=docs.filter(d=>d.section===cat)
+        const classes=[...new Set(all.map(d=>d.class))].sort()
+        const items=all.filter(d=>(docCls==='all'||d.class===docCls)&&(!docQ||d.title.toLowerCase().includes(docQ.toLowerCase())))
+        return <section className="panel">
+          <h3 className="secTitle" style={{marginTop:0}}>{c.icon} {c.title}</h3>
+          <p className="catDesc">{c.desc}</p>
+          <div className="pickerHead"><div className="seg">
+            <button className={docCls==='all'?'on':''} onClick={()=>setDocCls('all')}>All Classes</button>
+            {classes.map(cl=><button key={cl} className={docCls===cl?'on':''} onClick={()=>setDocCls(cl)}>Class {cl}</button>)}</div>
+            <input placeholder="Search…" value={docQ} onChange={e=>setDocQ(e.target.value)}/></div>
           <div className="docGrid">{items.map((d,i)=><article key={i} className="docCard"><b>{d.title}</b>
             <span>Class {d.class}{d.pages?` · ${d.pages} pages`:''} · FREE</span>
-            <div className="docBtns"><button className="primary" onClick={()=>setViewer({title:d.title,url:d.url})}>👁 View Online</button>
-            <a className="ghost" href={d.url} download target="_blank" rel="noreferrer">⬇ Download</a></div></article>)}</div></div>})}
-        {!docs.length&&<p className="empty">Loading Board Material…</p>}</section>}
+            <div className="docBtns"><button className="primary" onClick={()=>openOverlay('viewer',{title:d.title,url:d.url})}>👁 View Online</button>
+            <a className="ghost" href={d.url} download target="_blank" rel="noreferrer">⬇ Download</a></div></article>)}</div>
+          {!docs.length&&<p className="empty">Loading {c.title}…</p>}
+          {!!docs.length&&!items.length&&<p className="empty">No files found.</p>}
+        </section>})()}
 
       {page==='saved'&&<section className="panel"><div className="docGrid">
         {saved.map(s=><article key={s.id} className="docCard"><b>{s.title}</b><span>{s.date} · {s.questions?.length||0} questions</span>
-          <button className="ghost" onClick={()=>{setCls(s.cls);setSubject(s.subject);setMedium(s.medium);setPicked(s.questions||[]);setPage('make')}}>Open Again</button>
+          <button className="ghost" onClick={()=>{setCls(s.cls);setSubject(s.subject);setMedium(s.medium);setPicked(s.questions||[]);goPage('make')}}>Open Again</button>
           <button className="ghost" onClick={()=>{const next=saved.filter((x:any)=>x.id!==s.id);setSaved(next);localStorage.setItem('apg-saved',JSON.stringify(next))}}>Delete</button></article>)}
         {!saved.length&&<p className="empty">No papers saved yet.</p>}</div></section>}
 
@@ -639,7 +720,7 @@ export default function App(){
           </nav>
           <div className="footCol"><h4>For Teachers</h4>
             <p>Quarter, Half, 75% and Full Book board-pattern papers, your own institute name and logo on every paper, print-ready A4.</p>
-            <button className="footCta" onClick={()=>{setPage('make');window.scrollTo({top:0,behavior:'smooth'})}}>+ New Paper</button>
+            <button className="footCta" onClick={()=>goPage('make')}>+ New Paper</button>
           </div>
         </div>
         <div className="footBar">
@@ -650,7 +731,7 @@ export default function App(){
     </main>
 
     {preview&&<motion.div className="modal" initial={{opacity:0}} animate={{opacity:1}}><motion.div className="sheetWrap" initial={{y:50,opacity:0}} animate={{y:0,opacity:1}} transition={{type:'spring',stiffness:120,damping:18}}>
-      <div className="sheetBar"><button onClick={()=>setPreview(false)}>← Back</button>
+      <div className="sheetBar"><button onClick={closeOverlay}>← Back</button>
         <span className="sheetBarInfo">{medium} medium · {paperStyle}</span>
         <button className="primary" onClick={()=>window.print()}>Print / PDF Save</button></div>
       {(()=>{ const rtl=medium==='Urdu'
@@ -695,7 +776,7 @@ export default function App(){
     </motion.div></motion.div>}
 
     {esPreview&&<motion.div className="modal" initial={{opacity:0}} animate={{opacity:1}}><div className="sheetWrap">
-      <div className="sheetBar"><button onClick={()=>setEsPreview(false)}>← Back</button>
+      <div className="sheetBar"><button onClick={closeOverlay}>← Back</button>
         <button className="primary" onClick={()=>window.print()}>Print / PDF Save</button></div>
       {(()=>{ const pat=patternFor(esCls,esSubject)
         const mcqSec=pat[2].find((x:any)=>x[1]==='mcq'); const mcqN=mcqSec?mcqSec[2]:15
@@ -731,6 +812,6 @@ export default function App(){
           <div key={i}>{pg}<p className="sheetFoot">{institute||'Institute'} · Page {i+1} of {pages.length} · Practice E-Sheet</p></div>)}</div>
       })()}
     </div></motion.div>}
-      {viewer&&<DocViewer doc={viewer} onClose={()=>setViewer(null)}/>}
+      {viewer&&<DocViewer doc={viewer} onClose={closeOverlay}/>}
   </div>
 }
