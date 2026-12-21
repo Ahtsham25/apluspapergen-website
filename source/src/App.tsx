@@ -73,6 +73,84 @@ function CountUp({to}:{to:number}){
 }
 const fadeUp={hidden:{opacity:0,y:28},show:(i:number=0)=>({opacity:1,y:0,transition:{delay:i*0.09,duration:.55,ease:[.22,1,.36,1] as const}})}
 
+
+// Online document viewer: PDFs render page-by-page (pdf.js), images show inline.
+// Clicking a card must never trigger a direct download on mobile.
+let pdfjsReady:Promise<any>|null=null
+function loadPdfJs(){
+  if((window as any).pdfjsLib) return Promise.resolve((window as any).pdfjsLib)
+  if(pdfjsReady) return pdfjsReady
+  pdfjsReady=new Promise(res=>{
+    const sc=document.createElement('script')
+    sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'
+    sc.onload=()=>{ const lib=(window as any).pdfjsLib
+      if(lib) lib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
+      res(lib||null) }
+    sc.onerror=()=>res(null); document.head.appendChild(sc)
+  }); return pdfjsReady
+}
+type ViewerDoc={title:string;url:string}
+function DocViewer({doc,onClose}:{doc:ViewerDoc;onClose:()=>void}){
+  const isPdf=/\.pdf($|\?)/i.test(doc.url)
+  const [zoom,setZoom]=useState(1)
+  const [page,setPage]=useState(1)
+  const [pages,setPages]=useState(0)
+  const [msg,setMsg]=useState(isPdf?'Loading…':'')
+  const canvasRef=useRef<HTMLCanvasElement>(null)
+  const pdfRef=useRef<any>(null)
+  const renderTask=useRef<any>(null)
+  useEffect(()=>{ const esc=(e:KeyboardEvent)=>{ if(e.key==='Escape') onClose() }
+    window.addEventListener('keydown',esc); document.body.style.overflow='hidden'
+    return ()=>{ window.removeEventListener('keydown',esc); document.body.style.overflow='' } },[onClose])
+  useEffect(()=>{ if(!isPdf) return; let dead=false
+    loadPdfJs().then(async lib=>{
+      if(dead) return
+      if(!lib){ setMsg('Viewer could not load — use the Download button.'); return }
+      try{ const pdf=await lib.getDocument(doc.url).promise
+        if(dead) return; pdfRef.current=pdf; setPages(pdf.numPages); setMsg('')
+      }catch{ if(!dead) setMsg('This file could not be opened online — use the Download button.') }
+    }); return ()=>{ dead=true } },[doc.url,isPdf])
+  useEffect(()=>{ if(!isPdf||!pages||!pdfRef.current||!canvasRef.current) return; let dead=false
+    ;(async()=>{ try{
+      const pg=await pdfRef.current.getPage(page); if(dead) return
+      const base=pg.getViewport({scale:1})
+      const fit=Math.min(1100,window.innerWidth-24)/base.width
+      const vp=pg.getViewport({scale:fit*zoom*1.6})
+      const cv=canvasRef.current!; cv.width=vp.width; cv.height=vp.height
+      cv.style.width=(vp.width/1.6)+'px'; cv.style.height=(vp.height/1.6)+'px'
+      if(renderTask.current) { try{renderTask.current.cancel()}catch{} }
+      renderTask.current=pg.render({canvasContext:cv.getContext('2d'),viewport:vp})
+      await renderTask.current.promise
+    }catch(e:any){ if(!dead&&e?.name!=='RenderingCancelledException') setMsg('Page could not be displayed.') } })()
+    return ()=>{ dead=true } },[page,pages,zoom,isPdf])
+  return <div className="viewerModal" role="dialog" aria-label={doc.title}>
+    <div className="viewerBar">
+      <button onClick={onClose}>← Back</button>
+      <b title={doc.title}>{doc.title}</b>
+      <div className="viewerTools">
+        <button aria-label="Zoom out" onClick={()=>setZoom(z=>Math.max(.5,+(z-.25).toFixed(2)))}>−</button>
+        <span>{Math.round(zoom*100)}%</span>
+        <button aria-label="Zoom in" onClick={()=>setZoom(z=>Math.min(3,+(z+.25).toFixed(2)))}>+</button>
+        <button onClick={()=>setZoom(1)}>Fit</button>
+        <a className="viewerDl" href={doc.url} download target="_blank" rel="noreferrer">⬇ Download</a>
+      </div>
+    </div>
+    <div className="viewerBody">
+      {msg&&<p className="viewerMsg">{msg}</p>}
+      {isPdf
+        ? <canvas ref={canvasRef} className="viewerCanvas"/>
+        : <img src={doc.url} alt={doc.title} className="viewerImg"
+            style={{width:zoom===1?'min(1100px,100%)':`${zoom*100}%`,maxWidth:zoom===1?'1100px':'none'}}
+            onError={()=>setMsg('This file could not be opened online — use the Download button.')}/>}
+    </div>
+    {isPdf&&pages>1&&<div className="viewerPager">
+      <button disabled={page<=1} onClick={()=>setPage(p=>p-1)}>← Prev</button>
+      <span>Page {page} of {pages}</span>
+      <button disabled={page>=pages} onClick={()=>setPage(p=>p+1)}>Next →</button>
+    </div>}
+  </div>
+}
+
 export default function App(){
   const [page,setPage]=useState<Page>('home')
   const [index,setIndex]=useState<IndexData|null>(null)
@@ -113,6 +191,7 @@ export default function App(){
   const [paperDate,setPaperDate]=useState(()=>new Date().toISOString().slice(0,10))
   const [paperTime,setPaperTime]=useState('')
   const [logo,setLogo]=useState(()=>localStorage.getItem('apg-logo')||'')
+  const [viewer,setViewer]=useState<ViewerDoc|null>(null)
 
   useEffect(()=>{ fetch(`${BASE}/data/index.json`).then(r=>r.json()).then(setIndex).catch(()=>setErr('Question bank could not be loaded — please check your internet connection.')) },[])
   useEffect(()=>{ if(page==='material'&&!docs.length) fetch(`${BASE}/docs.json`).then(r=>r.json()).then(setDocs).catch(()=>{})
@@ -475,14 +554,18 @@ export default function App(){
           <button disabled>10 · Coming Soon</button><button disabled>12 · Coming Soon</button></div>
           <input placeholder="Search board or subject…" value={pastQ} onChange={e=>setPastQ(e.target.value)}/></div>
         <div className="docGrid">{past.filter(p=>p.class===pastCls&&(!pastQ||(p.board+p.subject).toLowerCase().includes(pastQ.toLowerCase()))).slice(0,120).map((p,i)=>
-          <a key={i} className="docCard" href={p.url} target="_blank"><b>{p.subject}</b><span>{p.board} · {p.group} · {p.type}</span><small>Open / Download →</small></a>)}
+          <article key={i} className="docCard"><b>{p.subject}</b><span>{p.board} · {p.group} · {p.type}</span>
+            <div className="docBtns"><button className="primary" onClick={()=>setViewer({title:`${p.subject} — ${p.board} · ${p.group} · ${p.type}`,url:p.url})}>👁 View Online</button>
+            <a className="ghost" href={p.url} download target="_blank" rel="noreferrer">⬇ Download</a></div></article>)}
         </div>{!past.length&&<p className="empty">Loading Past Papers…</p>}</section>}
 
       {page==='material'&&<section className="panel">
         {['pairing','smart','model','test'].map(sec=>{const items=docs.filter(d=>d.section===sec); if(!items.length)return null
           return <div key={sec}><h3 className="secTitle">{{pairing:'Pairing Scheme',smart:'Smart Syllabus 2026-27',model:'Model Papers',test:'PECTAA Provided Test Series'}[sec]}</h3>
-          <div className="docGrid">{items.map((d,i)=><a key={i} className="docCard" href={d.url} target="_blank"><b>{d.title}</b>
-            <span>Class {d.class}{d.pages?` · ${d.pages} pages`:''} · FREE</span><small>Open / Download →</small></a>)}</div></div>})}
+          <div className="docGrid">{items.map((d,i)=><article key={i} className="docCard"><b>{d.title}</b>
+            <span>Class {d.class}{d.pages?` · ${d.pages} pages`:''} · FREE</span>
+            <div className="docBtns"><button className="primary" onClick={()=>setViewer({title:d.title,url:d.url})}>👁 View Online</button>
+            <a className="ghost" href={d.url} download target="_blank" rel="noreferrer">⬇ Download</a></div></article>)}</div></div>})}
         {!docs.length&&<p className="empty">Loading Board Material…</p>}</section>}
 
       {page==='saved'&&<section className="panel"><div className="docGrid">
@@ -617,5 +700,6 @@ export default function App(){
           <div key={i}>{pg}<p className="sheetFoot">{institute||'Institute'} · Page {i+1} of {pages.length} · Practice E-Sheet</p></div>)}</div>
       })()}
     </div></motion.div>}
+      {viewer&&<DocViewer doc={viewer} onClose={()=>setViewer(null)}/>}
   </div>
 }
