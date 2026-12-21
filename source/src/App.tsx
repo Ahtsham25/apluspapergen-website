@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence, useInView } from 'framer-motion'
+import { PAIRING, GENERIC_PATTERNS, FB_KEY, FB_PROJ } from './legacy-data'
 
 const BASE = 'https://apluspapergen.online'
 const WA = 'https://wa.me/923087179003'
@@ -9,12 +10,49 @@ type SubjectInfo = { count:number; file:string; mediums:string[] }
 type IndexData = { total:number; classes:Record<string,{total:number;subjects:Record<string,SubjectInfo>}> }
 type Doc = { section:string; class:string; title:string; url:string; pages?:number }
 type Past = { board:string; class:string; subject:string; group:string; type:string; url:string }
-type Page = 'home'|'make'|'past'|'material'|'saved'|'premium'
+type Page = 'home'|'make'|'past'|'material'|'saved'|'premium'|'esheet'
+type BoardSec = {label:string;attempt:number;each:number;items:{q:Q;prefix:string|null}[]}
 
 const normType = (t:string) => ['general','exercise_short'].includes(t) ? 'short' : t
 const marksOf = (q:Q, longPart:number) => normType(q.type)==='mcq' ? 1 : normType(q.type)==='long' ? longPart*2 : 2
 const shuffle = <T,>(a:T[]) => [...a].sort(()=>Math.random()-0.5)
 const isExercise = (q:Q) => /exercise|descriptive|numerical|multiple choice|short questions/i.test(q.section||'')
+const isDefinition = (q:Q) => /definition/i.test(q.section||'')
+const isConceptual = (q:Q) => /conceptual/i.test(q.section||'')
+function patternFor(cls:string,subject:string){
+  const s=(subject||'').toLowerCase()
+  for(const k of ['physics','chemistry','biology','mathematics','computer','general science','islamiyat','pakistan'])
+    if(s.includes(k)&&PAIRING[cls+':'+k]) return PAIRING[cls+':'+k]
+  if(s.includes('english')) return GENERIC_PATTERNS['english'+cls]
+  if(s==='urdu') return GENERIC_PATTERNS['urdu'+cls]
+  if(s.includes('tarjuma')) return GENERIC_PATTERNS.tarjuma
+  return (cls==='9'||cls==='10')?GENERIC_PATTERNS.science9:GENERIC_PATTERNS.science11
+}
+const splitFull=(each:number)=>{const a=Math.ceil(each/2);return [a,each-a]}
+const distObj=(d:string)=>{const o:Record<number,number>={};d.split(',').forEach(p=>{const[a,b]=p.split(':');o[+a]=(o[+a]||0)+(+b)});return o}
+const rng=(p:string)=>{if(p.includes('-')){const[a,b]=p.split('-').map(Number);const r:number[]=[];for(let i=a;i<=b;i++)r.push(i);return r}return p.split('|').map(Number)}
+// KaTeX lazy-load (formulas), plain fallback offline
+let katexReady:Promise<any>|null=null
+function loadKatex(){
+  if((window as any).katex) return Promise.resolve((window as any).katex)
+  if(katexReady) return katexReady
+  katexReady=new Promise(res=>{
+    const css=document.createElement('link');css.rel='stylesheet'
+    css.href='https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css';document.head.appendChild(css)
+    const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js'
+    sc.onload=()=>res((window as any).katex);sc.onerror=()=>res(null);document.head.appendChild(sc)
+  });return katexReady
+}
+function Tex({text}:{text:string}){
+  const [,force]=useState(0)
+  useEffect(()=>{ if(text.includes('$')) loadKatex().then(()=>force(x=>x+1)) },[text])
+  const k=(window as any).katex
+  if(!text.includes('$')||!k) return <>{text.replace(/\$/g,'')}</>
+  const parts=text.split(/\$([^$]+)\$/g)
+  return <>{parts.map((part,i)=> i%2===1
+    ? <span key={i} dangerouslySetInnerHTML={{__html:(()=>{try{return k.renderToString(part,{throwOnError:false})}catch{return part}})()}}/>
+    : <span key={i}>{part}</span>)}</>
+}
 
 function CountUp({to}:{to:number}){
   const ref=useRef<HTMLSpanElement>(null); const inView=useInView(ref,{once:true}); const [n,setN]=useState(0)
@@ -42,19 +80,48 @@ export default function App(){
   const [institute,setInstitute]=useState(()=>localStorage.getItem('apg-institute')||'')
   const [longPart,setLongPart]=useState(4)
   const [preview,setPreview]=useState(false)
-  const [paperStyle,setPaperStyle]=useState<'standard'|'board'|'compact'>('board')
+  const [paperStyle,setPaperStyle]=useState<'standard'|'board'|'compact'|'spacious'|'landscape'|'boardtable'>('board')
   const [ownText,setOwnText]=useState('')
   const [saved,setSaved]=useState<any[]>(()=>JSON.parse(localStorage.getItem('apg-saved')||'[]'))
   const [docs,setDocs]=useState<Doc[]>([])
   const [past,setPast]=useState<Past[]>([])
   const [pastQ,setPastQ]=useState(''); const [pastCls,setPastCls]=useState('9')
   const [notice,setNotice]=useState('')
+  const [portion,setPortion]=useState(100)
+  const [boardSecs,setBoardSecs]=useState<BoardSec[]|null>(null)
+  const [smart,setSmart]=useState(()=>localStorage.getItem('apg-smart')==='1')
+  const [smartExcluded,setSmartExcluded]=useState<Set<string>>(new Set())
+  const [premiumPkg,setPremiumPkg]=useState(()=>localStorage.getItem('pgPremium')||'')
+  const [premiumExp,setPremiumExp]=useState(()=>localStorage.getItem('pgPremiumExpiry')||'')
+  const [gmail,setGmail]=useState(()=>localStorage.getItem('pgGmail')||'')
+  const [gpass,setGpass]=useState('')
+  const [loginMsg,setLoginMsg]=useState('')
+  const [esCls,setEsCls]=useState('9'); const [esSubject,setEsSubject]=useState('Biology')
+  const [esBoard,setEsBoard]=useState('BISE Lahore'); const [esPreview,setEsPreview]=useState(false)
+  const [esUsed,setEsUsed]=useState(()=>parseInt(localStorage.getItem('pgEsFreeUsed')||'0',10)||0)
+  const [fontSize,setFontSize]=useState(14)
 
   useEffect(()=>{ fetch(`${BASE}/data/index.json`).then(r=>r.json()).then(setIndex).catch(()=>setErr('Question bank load nahi hua — internet check karein.')) },[])
   useEffect(()=>{ if(page==='material'&&!docs.length) fetch(`${BASE}/docs.json`).then(r=>r.json()).then(setDocs).catch(()=>{})
     if(page==='past'&&!past.length) fetch(`${BASE}/past_papers.json`).then(r=>r.json()).then(setPast).catch(()=>{}) },[page])
   useEffect(()=>{ localStorage.setItem('apg-institute',institute) },[institute])
+  useEffect(()=>{ localStorage.setItem('apg-smart',smart?'1':'0')
+    if(smart&&!smartExcluded.size) fetch(`${BASE}/smart-syllabus.json`).then(r=>r.json()).then(d=>{
+      const set=new Set<string>(); Object.values(d.subjects||{}).forEach((v:any)=>(v.excluded||[]).forEach((id:string)=>set.add(id)))
+      setSmartExcluded(set) }).catch(()=>{}) },[smart])
+  useEffect(()=>{ autoPremiumCheck() },[])
 
+  const baseMedium = medium==='Bilingual' ? 'English' : medium
+  const premiumActive = !!premiumPkg && !(premiumExp && new Date(premiumExp)<new Date())
+  const premiumFor=(c:string)=>{ if(!premiumActive) return false; const pkg=premiumPkg.toLowerCase()
+    const matric=pkg.includes('matric'),inter=pkg.includes('inter')
+    if(pkg.includes('both')||(matric&&inter)) return true
+    if(matric&&(['9','10'] as string[]).includes(c)) return true
+    if(inter&&(['11','12'] as string[]).includes(c)) return true
+    return ((pkg.match(/\b(9|10|11|12)\b/g)||[]) as string[]).includes(c) }
+  const urduPair=useMemo(()=>{ const m=new Map<string,Q>()
+    questions.filter(q=>q.medium==='Urdu').forEach(q=>m.set(`${q.chapter_no}|${q.section}|${normType(q.type)}|${q.question_no}`,q)); return m },[questions])
+  const pairOf=(q:Q)=>urduPair.get(`${q.chapter_no}|${q.section}|${normType(q.type)}|${q.question_no}`)
   const subjects = index?.classes[cls]?.subjects || {}
   const subjectNames = Object.keys(subjects).sort()
 
@@ -68,28 +135,31 @@ export default function App(){
   }
   const chapterList = useMemo(()=>{
     const m=new Map<number,string>()
-    questions.filter(q=>q.medium===medium&&q.chapter_no>0).forEach(q=>m.set(q.chapter_no,q.chapter))
+    questions.filter(q=>q.medium===baseMedium&&q.chapter_no>0).forEach(q=>m.set(q.chapter_no,q.chapter))
     return [...m.entries()].sort((a,b)=>a[0]-b[0])
-  },[questions,medium])
+  },[questions,baseMedium])
   const visible = useMemo(()=> questions.filter(q=>{
-    if(q.medium!==medium) return false
+    if(q.medium!==baseMedium) return false
+    if(smart&&smartExcluded.has(q.id)) return false
+    if(mode!=='past'&&chapters.length&&!premiumFor(cls)&&chapters.some(c=>c!==chapterList[0]?.[0])&&q.chapter_no!==chapterList[0]?.[0]) return false
     if(mode==='past') { if(!/past|model/i.test(q.section)) return false }
     else if(chapters.length && !chapters.includes(q.chapter_no)) return false
     if(normType(q.type)!==typeTab) return false
     if(search && !q.question.toLowerCase().includes(search.toLowerCase())) return false
     return true
-  }).slice(0,300),[questions,medium,chapters,typeTab,search,mode])
+  }).slice(0,300),[questions,baseMedium,chapters,typeTab,search,mode,smart,smartExcluded,premiumPkg,cls])
 
-  const totalMarks = picked.reduce((s,q)=>s+marksOf(q,longPart),0)
+  const totalMarks = boardSecs ? boardSecs.reduce((s,sec)=>s+sec.attempt*sec.each,0) : picked.reduce((s,q)=>s+marksOf(q,longPart),0)
   const countBy = (t:string)=>picked.filter(q=>normType(q.type)===t).length
   const togglePick=(q:Q)=> setPicked(p=> p.some(x=>x.id===q.id)? p.filter(x=>x.id!==q.id):[...p,q])
 
   function autoPick(){
-    if(mode==='board'){ setPage('premium'); setNotice('Board Pattern Paper website par Premium se khulta hai.'); return }
-    const pool=questions.filter(q=>q.medium===medium&&(mode==='past'?/past|model/i.test(q.section):(!chapters.length||chapters.includes(q.chapter_no))))
+    if(mode==='board'){ generateBoard(); return }
+    setBoardSecs(null)
+    const pool=questions.filter(q=>q.medium===baseMedium&&!(smart&&smartExcluded.has(q.id))&&(mode==='past'?/past|model/i.test(q.section):(!chapters.length||chapters.includes(q.chapter_no))))
     const take=(t:string,n:number)=>{
       const all=pool.filter(q=>normType(q.type)===t)
-      if(t==='short'&&['9','11'].includes(cls)){
+      if(t==='short'&&(['9','11'] as string[]).includes(cls)){
         const pastQ=shuffle(all.filter(q=>/past/i.test(q.section))).slice(0,4)
         const defs=shuffle(all.filter(q=>/definition/i.test(q.section))).slice(0,2)
         const ex=shuffle(all.filter(q=>isExercise(q)&&!pastQ.includes(q))).slice(0,Math.max(0,n-pastQ.length-defs.length))
@@ -104,6 +174,145 @@ export default function App(){
     setPicked([...take('mcq',20),...take('short',20),...take('long',5)])
     setNotice('Auto Pick ho gaya — har dafa naye sawal aayenge, aap ki hidayat ke mutabiq.')
   }
+  function generateBoard(){
+    if(!subject){ setNotice('Pehle subject chunein.'); return }
+    if(!premiumFor(cls)){ setPage('premium'); setNotice('Board Pattern Paper website par Premium se khulta hai.'); return }
+    const pat=patternFor(cls,subject); if(!pat) return
+    const all=questions.filter(q=>q.medium===baseMedium&&!(smart&&smartExcluded.has(q.id))&&!/past paper|model paper/i.test(q.section)&&q.chapter_no>0)
+    const order=[...new Set(all.map(q=>q.chapter_no))].sort((a,b)=>a-b)
+    const allowed=order.slice(0,Math.max(1,Math.ceil(order.length*portion/100)))
+    const pool=all.filter(q=>allowed.includes(q.chapter_no))
+    const pastPool=shuffle(questions.filter(q=>q.medium===baseMedium&&normType(q.type)==='short'&&/past paper/i.test(q.section)))
+    const eligibleShort=pat[2].reduce((sum:number,sec:any)=> sec[1]==='short'&&/short questions/i.test(sec[0])&&!/idiom|pair of words|narration|voice|comprehension|word meanings|correction|proverb|play/i.test(sec[0])
+      ? sum+(sec[4]?Object.values(distObj(sec[4])).reduce((a:number,b:number)=>a+b,0):(sec[5]||Math.ceil(sec[2]*1.5))) : sum,0)
+    const pastTarget=(['9','11'] as string[]).includes(cls)?Math.min(4,eligibleShort,pastPool.length):0
+    const pastSlots=new Set<number>(); for(let i=0;i<pastTarget;i++) pastSlots.add(Math.floor((i+0.5)*eligibleShort/Math.max(1,pastTarget)))
+    let shortSlot=0; const used=new Set<string>(); const seen=new Set<string>()
+    const stats:Record<string,{total:number,ex:number,def:number,conc:number}>={}
+    function take(type:string,chs:number[],excludeCh:number|null,label:string):Q|null{
+      if(type==='short'&&/short questions/i.test(label)&&!/idiom|pair of words|narration|voice|comprehension|word meanings|correction|proverb|play/i.test(label)&&pastSlots.has(shortSlot++)){
+        const cand=pastPool.find(q=>!used.has(q.id)&&!seen.has(q.question.trim().toLowerCase()))
+        if(cand){ used.add(cand.id); seen.add(cand.question.trim().toLowerCase()); return cand } }
+      const tiers=[
+        (q:Q)=>normType(q.type)===type&&chs.includes(q.chapter_no)&&q.chapter_no!==excludeCh,
+        (q:Q)=>normType(q.type)===type&&chs.includes(q.chapter_no),
+        ...(type==='long'?[(q:Q)=>['short','quick'].includes(normType(q.type))&&chs.includes(q.chapter_no)&&q.chapter_no!==excludeCh,
+                           (q:Q)=>['short','quick'].includes(normType(q.type))&&chs.includes(q.chapter_no)]:[]),
+        (q:Q)=>normType(q.type)===type,
+        (q:Q)=>['short','quick'].includes(normType(q.type)),
+        (_q:Q)=>true]
+      for(let ti=0;ti<tiers.length;ti++){
+        const cand=shuffle(pool.filter(q=>!used.has(q.id)&&!seen.has(q.question.trim().toLowerCase())&&tiers[ti](q)))
+        if(!cand.length) continue
+        const st=stats[type]||(stats[type]={total:0,ex:0,def:0,conc:0})
+        const ex=cand.filter(isExercise),def=cand.filter(isDefinition),
+          other=cand.filter(q=>!isExercise(q)&&!isConceptual(q)&&!isDefinition(q)),conc=cand.filter(isConceptual)
+        let sub:Q[]=[]
+        if(type==='long'){ sub=ex; if(!sub.length&&ti<tiers.length-1) continue; if(!sub.length) sub=other.length?other:conc }
+        else if(type==='short'){
+          if(st.def<2&&(st.total===3||st.total===11)&&!def.length&&ti<tiers.length-1) continue
+          if(st.def<2&&(st.total===3||st.total===11)&&def.length) sub=def
+          else if(ex.length) sub=ex
+          else if(st.def<2&&def.length) sub=def
+          else if(other.length) sub=other
+          else if(st.conc<1&&conc.length) sub=conc
+          else if(ti<tiers.length-1) continue; else sub=cand }
+        else { const wantEx=(st.ex+1)/(st.total+1)<=(type==='mcq'?0.8:0.6)+0.001
+          sub=wantEx?(ex.length?ex:other):(other.length?other:ex); if(!sub.length) sub=cand }
+        const q=sub[0]; st.total++; if(isExercise(q))st.ex++; if(isDefinition(q))st.def++; if(isConceptual(q))st.conc++
+        used.add(q.id); seen.add(q.question.trim().toLowerCase()); return q }
+      return null }
+    const secs:BoardSec[]=[]; const allPicked:Q[]=[]
+    pat[2].forEach((sec:any)=>{
+      const [label,type,attempt,each,dist]=sec; const items:{q:Q;prefix:string|null}[]=[]
+      const qStart=(()=>{const m=label.match(/Q\.(\d+)/);return m?+m[1]:1})()
+      if(type==='long'&&dist){
+        dist.split(';').forEach((pair:string,pi:number)=>{ const parts=pair.split('+'); let aCh:number|null=null
+          parts.forEach((part:string,partIdx:number)=>{ const q=take('long',rng(part).filter(c=>allowed.includes(c)).length?rng(part).filter(c=>allowed.includes(c)):allowed,partIdx>0?aCh:null,label)
+            if(q){ const sp=splitFull(each); items.push({q,prefix:parts.length>1?`Q.${qStart+pi} (${partIdx===0?'a':'b'}) [Ch ${q.chapter_no}] (${sp[partIdx]} marks)`:`Q.${qStart+pi} [Ch ${q.chapter_no}] (${each} marks)`})
+              if(partIdx===0)aCh=q.chapter_no } }) })
+      } else if(dist){
+        const d=distObj(dist)
+        Object.keys(d).map(Number).sort((a,b)=>a-b).forEach(ch=>{ for(let i=0;i<d[ch];i++){
+          const q=take(type,allowed.includes(ch)?[ch]:allowed,null,label); if(q) items.push({q,prefix:null}) } })
+      } else {
+        const given=sec[5]||(type==='mcq'?attempt:Math.ceil(attempt*1.5))
+        for(let i=0;i<given;i++){ const q=take(type,allowed,null,label); if(q) items.push({q,prefix:null}) } }
+      items.forEach(it=>allPicked.push(it.q))
+      secs.push({label,attempt,each,items}) })
+    setPicked(allPicked); setBoardSecs(secs)
+    setNotice(`Board Pattern paper tayyar — ${portion===100?'Full Book':portion+'% Book'} · Chapters ${allowed[0]}–${allowed[allowed.length-1]} · Total ${pat[0]} marks · Time ${pat[1]}. Har dafa naye sawal aayenge.`)
+  }
+  // ---- Firebase Premium login (same account/device binding as app) ----
+  function deviceId(){ let d=localStorage.getItem('pgDevice')||''
+    if(!d){ d='dev-'+Math.random().toString(36).slice(2)+Date.now(); localStorage.setItem('pgDevice',d) } return d }
+  async function fbAuth(email:string,pass:string,signup:boolean){
+    const r=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${signup?'signUp':'signInWithPassword'}?key=${FB_KEY}`,
+      {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass,returnSecureToken:true})})
+    const d=await r.json(); if(!r.ok) throw new Error(d.error?.message||'Auth error'); return d }
+  async function checkPremium(email:string,token:string,silent=false){
+    const url=`https://firestore.googleapis.com/v1/projects/${FB_PROJ}/databases/(default)/documents/users/${encodeURIComponent(email)}`
+    let r:Response; try{ r=await fetch(url,{headers:{Authorization:'Bearer '+token},cache:'no-store'}) }
+    catch{ if(silent) return; setLoginMsg('Internet check karein.'); return }
+    if(!r.ok){ if(silent&&r.status!==404) return
+      setPremiumPkg(''); setPremiumExp(''); localStorage.removeItem('pgPremium'); localStorage.removeItem('pgPremiumExpiry')
+      if(!silent) setLoginMsg(r.status===404?'Login ho gaya — abhi Premium active nahi hai. Premium ke liye WhatsApp karein.':'Premium record nahi parha gaya.'); return }
+    const d=await r.json(), f=d.fields||{}
+    const pkg=f.package?.stringValue||'', expiry=f.expiry?.stringValue||'', dev=f.device?.stringValue||''
+    if(expiry&&new Date(expiry)<new Date()){ setPremiumPkg(''); localStorage.removeItem('pgPremium')
+      if(!silent) setLoginMsg('Premium khatam ho gaya hai.'); return }
+    const cur=deviceId()
+    if(dev&&dev!==cur){ setPremiumPkg(''); localStorage.removeItem('pgPremium')
+      if(!silent) setLoginMsg('Ye account doosri device par active hai. Device badli hai to WhatsApp par Device Reset karwayen.'); return }
+    if(!dev){ try{ await fetch(url+'?updateMask.fieldPaths=device',{method:'PATCH',
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+      body:JSON.stringify({fields:{device:{stringValue:cur}}})}) }catch{} }
+    setPremiumPkg(pkg); setPremiumExp(expiry)
+    localStorage.setItem('pgPremium',pkg); localStorage.setItem('pgPremiumExpiry',expiry)
+    if(!silent) setLoginMsg(`👑 Premium active hai — ${pkg}${expiry?' · Expiry '+expiry:''}`)
+  }
+  async function premiumLogin(){
+    const email=gmail.trim().toLowerCase()
+    if(!email.includes('@')||gpass.length<6){ setLoginMsg('Gmail aur kam az kam 6 haroof ka password likhen.'); return }
+    setLoginMsg('Login ho raha hai…')
+    try{ let auth; try{ auth=await fbAuth(email,gpass,false) }
+      catch(e:any){ try{ auth=await fbAuth(email,gpass,true) }
+        catch(e2:any){ throw new Error(/EMAIL_EXISTS/.test(e2.message)?'Password ghalat hai':e2.message) } }
+      const lr=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FB_KEY}`,
+        {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:auth.idToken})})
+      const ld=await lr.json()
+      if(!ld.users?.[0]?.emailVerified){
+        await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=${FB_KEY}`,
+          {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestType:'VERIFY_EMAIL',idToken:auth.idToken})})
+        setLoginMsg('Verification email bhej di hai — Gmail inbox (aur Spam) mein link dabayen, phir dobara Login karen.'); return }
+      localStorage.setItem('pgGmail',email); localStorage.setItem('pgToken',auth.idToken)
+      localStorage.setItem('pgRefresh',auth.refreshToken||''); localStorage.setItem('pgTokenTs',String(Date.now()))
+      await checkPremium(email,auth.idToken)
+    }catch(e:any){ setLoginMsg('Login nahi hua: '+e.message) } }
+  async function forgotPass(){
+    const email=gmail.trim().toLowerCase(); if(!email.includes('@')){ setLoginMsg('Pehle Gmail likhen.'); return }
+    const r=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=${FB_KEY}`,
+      {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestType:'PASSWORD_RESET',email})})
+    setLoginMsg(r.ok?'Password reset email bhej di gayi hai — inbox/Spam check karein.':'Reset email nahi bheji ja saki.') }
+  async function autoPremiumCheck(){
+    const email=(localStorage.getItem('pgGmail')||'').trim().toLowerCase(); if(!email) return
+    let token=localStorage.getItem('pgToken')||''
+    const ts=Number(localStorage.getItem('pgTokenTs')||0)
+    if((!token||Date.now()-ts>50*60*1000)&&localStorage.getItem('pgRefresh')){
+      try{ const r=await fetch(`https://securetoken.googleapis.com/v1/token?key=${FB_KEY}`,{method:'POST',
+        headers:{'Content-Type':'application/x-www-form-urlencoded'},
+        body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(localStorage.getItem('pgRefresh')||'')})
+        const d=await r.json(); if(d.id_token){ token=d.id_token; localStorage.setItem('pgToken',token)
+          if(d.refresh_token) localStorage.setItem('pgRefresh',d.refresh_token)
+          localStorage.setItem('pgTokenTs',String(Date.now())) } }catch{} }
+    if(token) checkPremium(email,token,true) }
+  function logoutPremium(){ ['pgPremium','pgPremiumExpiry','pgToken','pgRefresh'].forEach(k=>localStorage.removeItem(k))
+    setPremiumPkg(''); setPremiumExp(''); setLoginMsg('Logout ho gaya.') }
+  // ---- E-Sheet ----
+  function openESheet(){
+    if(!premiumActive&&esUsed>=5){ setPage('premium'); setNotice('5 free E-Sheets poori ho gayi hain — mazeed ke liye Premium lein.'); return }
+    if(!premiumActive){ const n=esUsed+1; setEsUsed(n); localStorage.setItem('pgEsFreeUsed',String(n)) }
+    setEsPreview(true) }
   function savePaper(){
     const item={id:Date.now(),title:`Class ${cls} ${subject}`,date:new Date().toLocaleDateString(),cls,subject,medium,ids:picked.map(q=>q.id),questions:picked}
     const next=[item,...saved].slice(0,50); setSaved(next); localStorage.setItem('apg-saved',JSON.stringify(next)); setNotice('Paper save ho gaya.')
@@ -114,7 +323,7 @@ export default function App(){
     setPicked(p=>[...p,q]); setOwnText('')
   }
 
-  const nav:[Page,string,string][]=[['home','⌂','Dashboard'],['make','✎','Make Paper'],['past','▤','Past Papers'],['material','▦','Board Material'],['saved','▣','Saved Papers'],['premium','♛','Premium']]
+  const nav:[Page,string,string][]=[['home','⌂','Dashboard'],['make','✎','Make Paper'],['past','▤','Past Papers'],['material','▦','Board Material'],['saved','▣','Saved Papers'],['esheet','🫧','E-Sheet'],['premium','♛','Premium']]
 
   return <div className="shell">
     <aside className="side">
@@ -177,13 +386,19 @@ export default function App(){
           <div className="subjects">{subjectNames.map(s=>
             <button key={s} className={subject===s?'on':''} onClick={()=>openSubject(s)}>{s}<small>{subjects[s].count.toLocaleString()}</small></button>)}</div>
           {subject&&<><label>Medium</label>
-          <div className="seg">{subjects[subject].mediums.map(m=><button key={m} className={medium===m?'on':''} onClick={()=>{setMedium(m);setPicked([]);setChapters([])}}>{m}</button>)}</div>
-          <label>Chapters <small>(pehla free, baqi Premium)</small></label>
+          <div className="seg">{[...subjects[subject].mediums,...(subjects[subject].mediums.includes('English')&&subjects[subject].mediums.includes('Urdu')?['Bilingual']:[])].map(m=><button key={m} className={medium===m?'on':''} onClick={()=>{setMedium(m);setPicked([]);setChapters([]);setBoardSecs(null)}}>{m}</button>)}</div>
+          <label className="smartToggle"><input type="checkbox" checked={smart} onChange={e=>setSmart(e.target.checked)}/> 📘 Smart Syllabus 2026-27 <small>(deleted topics bahar)</small></label>
+          {mode==='board'&&<><label>Book ka hissa</label>
+          <div className="seg">{[[25,'Quarter'],[50,'Half'],[75,'75%'],[100,'Full']].map(([v,l])=>
+            <button key={v} className={portion===v?'on':''} onClick={()=>setPortion(v as number)}>{l}</button>)}</div>
+          <button className="ghost wide" onClick={()=>{const pat=patternFor(cls,subject)
+            alert(`Pairing Scheme 2027 — Class ${cls} ${subject}\nTotal ${pat[0]} marks, Time ${pat[1]}\n\n`+pat[2].map((sec:any)=>`${sec[0]} — attempt ${sec[2]} x ${sec[3]} = ${sec[2]*sec[3]}`).join('\n'))}}>🔗 Pairing Scheme 2027 Dekhen</button></>}
+          <label>Chapters <small>{premiumFor(cls)?'(👑 Premium — tamam khule)':'(pehla free, baqi Premium)'}</small></label>
           <div className="chapters">{chapterList.map(([no,name],i)=>
             <button key={no} className={chapters.includes(no)?'on':''} onClick={()=>{
-              if(i>0){setPage('premium');setNotice('Ye chapter Premium se khulega.');return}
+              if(i>0&&!premiumFor(cls)){setPage('premium');setNotice('Ye chapter Premium se khulega.');return}
               setChapters(c=>c.includes(no)?c.filter(x=>x!==no):[...c,no])}}>
-              {i>0?'🔒 ':''}{name}</button>)}</div></>}
+              {i>0&&!premiumFor(cls)?'🔒 ':premiumFor(cls)?'👑 ':''}{name}</button>)}</div></>}
           <label>Institute ka naam</label>
           <input value={institute} onChange={e=>setInstitute(e.target.value)} placeholder="e.g. Shami Academy"/>
           <label>Long question ke har part ke marks</label>
@@ -202,9 +417,10 @@ export default function App(){
           <div className="qlist">{visible.map(q=>
             <motion.article key={q.id} layout initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{duration:.3}} className={picked.some(x=>x.id===q.id)?'q picked':'q'} onClick={()=>togglePick(q)}>
               <div><span className="tag">{q.section}</span><span className="tag soft">{q.chapter}</span></div>
-              <p dir={medium==='Urdu'?'rtl':'ltr'}>{q.question}</p>
-              {q.options&&<ol className="opts">{q.options.map((o,i)=><li key={i}>{'ABCD'[i]}. {o}</li>)}</ol>}
-              <b className="pickMark">{picked.some(x=>x.id===q.id)?'✓ Chuna gaya':'+ Chunein'}</b>
+              <p dir={medium==='Urdu'?'rtl':'ltr'}><Tex text={q.question}/></p>
+              {medium==='Bilingual'&&pairOf(q)&&<p dir="rtl" className="urduLine"><Tex text={pairOf(q)!.question}/></p>}
+              {q.options&&<ol className="opts">{q.options.map((o,i)=><li key={i}>{'ABCD'[i]}. <Tex text={o}/>{medium==='Bilingual'&&pairOf(q)?.options?.[i]?<span dir="rtl" className="urduLine"> · {pairOf(q)!.options![i]}</span>:null}</li>)}</ol>}
+              <b className="pickMark">{picked.some(x=>x.id===q.id)?'✓ Pick':'+ Pick'}</b>
             </motion.article>)}
             {!visible.length&&<p className="empty">Is hisse mein sawal nahi mile.</p>}</div>
           </>}
@@ -214,13 +430,17 @@ export default function App(){
           <h3>Paper Tray</h3>
           <div className="trayNums"><div><b>{countBy('mcq')}</b><span>MCQ</span></div><div><b>{countBy('short')}</b><span>Short</span></div>
           <div><b>{countBy('long')}</b><span>Long</span></div><div><b>{totalMarks}</b><span>Total Marks</span></div></div>
-          <button className="ghost wide" onClick={autoPick}>⚡ Auto Pick</button>
+          <button className="ghost wide" onClick={autoPick}>{mode==='board'?'⚡ Board Pattern Paper Banayen':'⚡ Auto Pick'}</button>
           <label>Paper style</label>
           <select value={paperStyle} onChange={e=>setPaperStyle(e.target.value as any)}>
-            <option value="board">Board Style</option><option value="standard">Standard</option><option value="compact">Compact Table</option></select>
+            <option value="board">Board Style</option><option value="standard">Standard</option>
+            <option value="compact">Compact Table</option><option value="spacious">Spacious</option>
+            <option value="landscape">Landscape Double</option><option value="boardtable">Board Table (Compact)</option></select>
+          <label>Font size: {fontSize}</label>
+          <input type="range" min={8} max={24} value={fontSize} onChange={e=>setFontSize(+e.target.value)}/>
           <button className="primary wide" disabled={!picked.length} onClick={()=>setPreview(true)}>Paper Preview →</button>
           <button className="ghost wide" disabled={!picked.length} onClick={savePaper}>Save Paper</button>
-          <button className="ghost wide" disabled={!picked.length} onClick={()=>setPicked([])}>Tray Khali Karein</button>
+          <button className="ghost wide" disabled={!picked.length} onClick={()=>{setPicked([]);setBoardSecs(null)}}>Tray Khali Karein</button>
         </aside>
       </section>}
 
@@ -244,6 +464,35 @@ export default function App(){
           <button className="ghost" onClick={()=>{setCls(s.cls);setSubject(s.subject);setMedium(s.medium);setPicked(s.questions||[]);setPage('make')}}>Dobara Kholein</button></article>)}
         {!saved.length&&<p className="empty">Abhi koi paper save nahi hua.</p>}</div></section>}
 
+      {page==='esheet'&&<section className="panel">
+        <h3 className="secTitle" style={{marginTop:0}}>🫧 E-Sheet Maker</h3>
+        <p>{premiumActive?'👑 Premium — unlimited E-Sheets':`Free E-Sheets baqi: ${Math.max(0,5-esUsed)} / 5`}</p>
+        <div className="esForm">
+          <label>Class</label>
+          <div className="seg">{['9','10','11','12'].map(c=><button key={c} className={esCls===c?'on':''} onClick={()=>setEsCls(c)}>{c}</button>)}</div>
+          <label>Subject</label>
+          <select value={esSubject} onChange={e=>setEsSubject(e.target.value)}>
+            {Object.keys(index?.classes[esCls]?.subjects||{}).sort().map(n=><option key={n}>{n}</option>)}</select>
+          <label>Board</label>
+          <select value={esBoard} onChange={e=>setEsBoard(e.target.value)}>
+            {['BISE Lahore','BISE Gujranwala','BISE Rawalpindi','BISE Faisalabad','BISE Multan','BISE Bahawalpur','BISE Sargodha','BISE D.G. Khan','BISE Sahiwal'].map(b=><option key={b}>{b}</option>)}</select>
+          <label>Institute ka naam</label>
+          <input value={institute} onChange={e=>setInstitute(e.target.value)} placeholder="e.g. Shami Academy"/>
+          <button className="primary wide" onClick={openESheet}>🫧 E-Sheet Banayen</button>
+        </div>
+        <div className="panel loginCard">
+          <h3 className="secTitle" style={{marginTop:0}}>👑 Premium Login</h3>
+          {premiumActive?<><p><b>Premium active hai</b> — {premiumPkg}{premiumExp?` · Expiry ${premiumExp}`:''}</p>
+            <button className="ghost" onClick={logoutPremium}>Logout</button></>
+          :<><label>Your Gmail</label>
+            <input value={gmail} onChange={e=>setGmail(e.target.value)} placeholder="you@gmail.com"/>
+            <label>Password</label>
+            <input type="password" value={gpass} onChange={e=>setGpass(e.target.value)} placeholder="Password"/>
+            <button className="primary wide" onClick={premiumLogin}>🔐 Login with Gmail</button>
+            <button className="ghost wide" onClick={forgotPass}>🔑 Forgot Password</button></>}
+          {loginMsg&&<p className="loginMsg">{loginMsg}</p>}
+        </div></section>}
+
       {page==='premium'&&<section>
         <div className="hero small"><div><span className="eyebrow">PREMIUM</span><h2>Tamam chapters,<br/><em>bina rukawat.</em></h2>
         <p>Board Pattern, tamam chapters aur unlimited E-Sheet. Activation aap ki Gmail par, ek device ke liye.</p></div></div>
@@ -261,17 +510,83 @@ export default function App(){
 
     {preview&&<motion.div className="modal" initial={{opacity:0}} animate={{opacity:1}}><motion.div className="sheetWrap" initial={{y:50,opacity:0}} animate={{y:0,opacity:1}} transition={{type:'spring',stiffness:120,damping:18}}>
       <div className="sheetBar"><button onClick={()=>setPreview(false)}>← Wapas</button>
+        <span className="sheetBarInfo">{medium} medium · {paperStyle}</span>
         <button className="primary" onClick={()=>window.print()}>Print / PDF Save</button></div>
-      <div className={`sheet ${paperStyle}`}>
-        <h2>{institute||'Institute Name'}</h2><p className="sheetSub">APlusPaperGen by Shami Academy</p>
-        <div className="sheetMeta"><span>Class: {cls}</span><span>Subject: {subject}</span><span>Total Marks: {totalMarks}</span></div>
-        <p className="studentLine">Name: __________________ &nbsp; Class: __________ &nbsp; Roll No: __________</p>
-        {([['mcq','Q.1  Multiple Choice Questions'],['short','Q.2  Short Questions'],['long','Q.3  Long Questions'],['quick','Quick Check']] as const).map(([t,title])=>{
-          const items=picked.filter(q=>normType(q.type)===t); if(!items.length)return null
-          return <section key={t}><h3>{title} <span>({items.reduce((s,q)=>s+marksOf(q,longPart),0)})</span></h3>
-            <ol>{items.map(q=><li key={q.id}><span dir={medium==='Urdu'?'rtl':'ltr'}>{q.question}</span>
-              <em>{marksOf(q,longPart)}</em>
-              {q.options&&<div className="sheetOpts">{q.options.map((o,i)=><span key={i}>({'ABCD'[i]}) {o}</span>)}</div>}</li>)}</ol></section>})}
-      </div></motion.div></motion.div>}
+      {(()=>{ const rtl=medium==='Urdu'
+        const qBody=(q:Q)=> <>
+          <span dir={rtl?'rtl':'ltr'}><Tex text={q.question}/></span>
+          {medium==='Bilingual'&&pairOf(q)&&<span dir="rtl" className="urduLine block"><Tex text={pairOf(q)!.question}/></span>}
+          {q.options&&<span className="sheetOpts">{q.options.map((o,i)=><span key={i}>({'ABCD'[i]}) <Tex text={o}/>
+            {medium==='Bilingual'&&pairOf(q)?.options?.[i]?<span dir="rtl" className="urduLine"> · {pairOf(q)!.options![i]}</span>:null}</span>)}</span>}
+        </>
+        const sections = boardSecs
+          ? boardSecs.map(sec=>({title:sec.label,marks:sec.attempt*sec.each,
+              items:sec.items.map(it=>({q:it.q,prefix:it.prefix,marks:it.prefix?null:sec.each}))}))
+          : ([['mcq','Q.1  Multiple Choice Questions'],['short','Q.2  Short Questions'],['long','Q.3  Long Questions'],['quick','Quick Check']] as const)
+              .map(([t,title])=>{ const items=picked.filter(q=>normType(q.type)===t)
+                return {title,marks:items.reduce((sum,q)=>sum+marksOf(q,longPart),0),
+                  items:items.map(q=>({q,prefix:null as string|null,marks:marksOf(q,longPart)}))} })
+              .filter(sec=>sec.items.length)
+        const sheetInner=<>
+          <h2>{institute||'Institute Name'}</h2><p className="sheetSub">APlusPaperGen by Shami Academy</p>
+          <div className="sheetMeta"><span>CLASS: {cls}</span><span>SUBJECT: {subject}</span>
+            <span>TIME: {boardSecs?patternFor(cls,subject)[1]:'—'}</span><span>MARKS: {totalMarks}</span></div>
+          <p className="studentLine">Name: __________________ &nbsp; Class: __________ &nbsp; Roll No: __________ &nbsp; Date: __________</p>
+          {sections.map((sec,si)=><section key={si}>
+            <h3 dir={rtl?'rtl':'ltr'}>{sec.title} <span>({sec.marks})</span></h3>
+            {paperStyle==='boardtable'||paperStyle==='compact'
+              ? <table className="paperTable"><thead><tr><th>Q#</th><th>Question</th><th>Marks</th></tr></thead>
+                <tbody>{sec.items.map((it,i)=><tr key={it.q.id+i}><td>{it.prefix||i+1}</td>
+                  <td>{qBody(it.q)}</td><td>{it.marks??''}</td></tr>)}</tbody></table>
+              : <ol>{sec.items.map((it,i)=><li key={it.q.id+i}>
+                  {it.prefix?<b>{it.prefix} </b>:null}{qBody(it.q)}
+                  {it.marks!=null&&<em>{it.marks}</em>}</li>)}</ol>}
+          </section>)}
+          <p className="sheetFoot">APlusPaperGen by Shami Academy · apluspapergen.online</p>
+        </>
+        return paperStyle==='landscape'
+          ? <div className="sheet landscape" style={{fontSize}}><div className="landHalf">{sheetInner}</div>
+              <div className="landCut"/><div className="landHalf">{sheetInner}</div></div>
+          : <div className={`sheet ${paperStyle}`} style={{fontSize}} dir={rtl?'rtl':'ltr'}>{sheetInner}</div>
+      })()}
+    </motion.div></motion.div>}
+
+    {esPreview&&<motion.div className="modal" initial={{opacity:0}} animate={{opacity:1}}><div className="sheetWrap">
+      <div className="sheetBar"><button onClick={()=>setEsPreview(false)}>← Wapas</button>
+        <button className="primary" onClick={()=>window.print()}>Print / PDF Save</button></div>
+      {(()=>{ const pat=patternFor(esCls,esSubject)
+        const mcqSec=pat[2].find((x:any)=>x[1]==='mcq'); const mcqN=mcqSec?mcqSec[2]:15
+        const rtl=/urdu|islamiyat|tarjuma|pakistan|ikhlaqiyat|civics|home economics/i.test(esSubject)
+        const head=<><h2>{institute||'Institute Name'}</h2><p className="sheetSub">{esBoard}</p>
+          <div className="sheetMeta"><span>CLASS: {esCls}</span><span>SUBJECT: {esSubject}</span>
+          <span>TIME: {pat[1]}</span><span>MARKS: {pat[0]}</span></div>
+          <p className="studentLine">Name: __________________ &nbsp; Roll No: __________ &nbsp; Date: __________</p></>
+        const pages:any[]=[]
+        pages.push(<div className="esPage" key="mcq">{head}<h3>MCQ Response Part</h3>
+          <p className="esNote">Har sawal ke liye sirf ek circle neelay ya kaalay pen se poora bharein.</p>
+          <div className="esMcqGrid">{Array.from({length:mcqN},(_,i)=>
+            <div key={i} className="esMcqRow"><b>{i+1}.</b>{['A','B','C','D'].map(l=><span key={l} className="bubble">{l}</span>)}</div>)}</div>
+          <div className="esAward"><span>MCQ Marks <i/></span><span>Subjective Marks <i/></span><span>Total <i/></span></div></div>)
+        pat[2].forEach((sec:any,si:number)=>{ if(sec[1]==='mcq') return
+          const given=sec[1]==='long'&&sec[4]?sec[4].split(';').length
+            :(sec[4]?Object.values(distObj(sec[4])).reduce((a:number,b:number)=>a+b,0):(sec[5]||sec[2]))
+          const perPage=sec[1]==='long'?1:(sec[3]<=1?5:sec[3]>=4?2:3)
+          for(let i=0;i<given;i+=perPage){
+            const blocks=Array.from({length:Math.min(perPage,given-i)},(_,j)=>i+j)
+            pages.push(<div className="esPage" key={si+'-'+i}>{head}
+              <h3 dir={rtl?'rtl':'ltr'}>{sec[0]}</h3>
+              {blocks.map(b=><div key={b} className="esBlock">
+                <div className="esBlockHead"><span className="bubble big">{b+1}</span>
+                  {sec[1]==='long'&&<><span className="bubble">(a)</span><span className="bubble">(b)</span></>}
+                  <small>{sec[3]} marks</small></div>
+                {Array.from({length:sec[1]==='long'?22:sec[3]<=1?3:8},(_,l)=><div key={l} className="esLine"/>)}</div>)}
+            </div>) } })
+        const rough=(esCls==='11'||esCls==='12')?(/math/i.test(esSubject)?2:4):3
+        for(let i=0;i<rough;i++) pages.push(<div className="esPage" key={'rough'+i}>{head}<h3>Rough Work</h3>
+          {Array.from({length:26},(_,l)=><div key={l} className="esLine"/>)}</div>)
+        return <div className="sheet esheet">{pages.map((pg,i)=>
+          <div key={i}>{pg}<p className="sheetFoot">{institute||'Institute'} · Page {i+1} of {pages.length} · Practice E-Sheet</p></div>)}</div>
+      })()}
+    </div></motion.div>}
   </div>
 }
