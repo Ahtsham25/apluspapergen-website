@@ -622,8 +622,31 @@ export default function App(){
           </article>)}
         </div></section>}
 
-      <footer>APlusPaperGen by Shami Academy · <a href={`${BASE}/privacy.html`}>Privacy</a> · <a href={`${BASE}/terms.html`}>Terms</a> · <a href={`${BASE}/disclaimer.html`}>Disclaimer</a>
-        <span>This is an independent service, not affiliated with any board.</span></footer>
+      <footer className="siteFooter">
+        <div className="footGrid">
+          <div className="footBrand">
+            <div className="footLogo"><img src={`${BASE}/logo.png`} alt="APlusPaperGen logo"/><div><b>APlusPaperGen</b><span>by Shami Academy</span></div></div>
+            <p>Board-pattern papers for Classes 9–12 in minutes — 65,458 questions, Past Papers, Pairing Scheme, Smart Syllabus and E-Sheets, in English, Urdu and Bilingual.</p>
+            <a className="footWa" href={WA} target="_blank" rel="noreferrer">💬 WhatsApp: 0308 7179003</a>
+          </div>
+          <nav className="footCol" aria-label="Quick links"><h4>Quick Links</h4>
+            {nav.map(([pg,,label])=><button key={pg} onClick={()=>{setPage(pg);window.scrollTo({top:0,behavior:'smooth'})}}>{label}</button>)}
+          </nav>
+          <nav className="footCol" aria-label="Legal"><h4>Legal</h4>
+            <a href={`${BASE}/privacy.html`}>Privacy Policy</a>
+            <a href={`${BASE}/terms.html`}>Terms &amp; Conditions</a>
+            <a href={`${BASE}/disclaimer.html`}>Disclaimer</a>
+          </nav>
+          <div className="footCol"><h4>For Teachers</h4>
+            <p>Quarter, Half, 75% and Full Book board-pattern papers, your own institute name and logo on every paper, print-ready A4.</p>
+            <button className="footCta" onClick={()=>{setPage('make');window.scrollTo({top:0,behavior:'smooth'})}}>+ New Paper</button>
+          </div>
+        </div>
+        <div className="footBar">
+          <span>© {new Date().getFullYear()} APlusPaperGen by Shami Academy. All rights reserved.</span>
+          <span>This is an independent service, not affiliated with any board.</span>
+        </div>
+      </footer>
     </main>
 
     {preview&&<motion.div className="modal" initial={{opacity:0}} animate={{opacity:1}}><motion.div className="sheetWrap" initial={{y:50,opacity:0}} animate={{y:0,opacity:1}} transition={{type:'spring',stiffness:120,damping:18}}>
