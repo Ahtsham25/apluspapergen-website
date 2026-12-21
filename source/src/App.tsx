@@ -523,10 +523,10 @@ export default function App(){
             <div className="mockLine"/><div className="mockLine short"/></div></motion.div>
         </section>
         <section className="stats">
-          <motion.div variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={0}><b><CountUp to={index?.total||65458}/></b><span>Question Bank</span></motion.div>
-          <motion.div variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={1}><b><CountUp to={765}/></b><span>Past Papers 2026</span></motion.div>
-          <motion.div variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={2}><b>9–12</b><span>Classes</span></motion.div>
-          <motion.div variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={3}><b><CountUp to={6}/></b><span>Paper Styles</span></motion.div>
+          <motion.button className="statCard" variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={0} whileHover={{y:-5}} whileTap={{scale:.97}} onClick={()=>goPage('make')}><b><CountUp to={index?.total||65458}/></b><span>Question Bank</span><i>→</i></motion.button>
+          <motion.button className="statCard" variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={1} whileHover={{y:-5}} whileTap={{scale:.97}} onClick={()=>goPage('past')}><b><CountUp to={765}/></b><span>Past Papers 2026</span><i>→</i></motion.button>
+          <motion.button className="statCard" variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={2} whileHover={{y:-5}} whileTap={{scale:.97}} onClick={()=>goPage('make')}><b>9–12</b><span>Classes</span><i>→</i></motion.button>
+          <motion.button className="statCard" variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={3} whileHover={{y:-5}} whileTap={{scale:.97}} onClick={()=>goPage('make')}><b><CountUp to={6}/></b><span>Paper Styles</span><i>→</i></motion.button>
         </section>
         <h3 className="secTitle">Free Downloads</h3>
         <div className="catGrid">
@@ -534,24 +534,24 @@ export default function App(){
             return <motion.button key={k} className="catCard" variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={i}
               whileHover={{y:-6,scale:1.02}} whileTap={{scale:.97}} onClick={()=>goPage(k)}>
               <span className="catIcon">{c.icon}</span><b>{c.title}</b><p>{c.desc}</p>
-              <small>{n?n+' files · ':''}FREE — View Online →</small></motion.button>})}
+              <small>{n?n+' files · ':''}FREE — View Online</small><span className="catArrow">→</span></motion.button>})}
           <motion.button className="catCard" variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={4}
             whileHover={{y:-6,scale:1.02}} whileTap={{scale:.97}} onClick={()=>goPage('past')}>
             <span className="catIcon">▤</span><b>Past Papers 2026</b>
             <p>Real 2026 papers from all Punjab boards, Group I &amp; II — free.</p>
-            <small>765 files · FREE — View Online →</small></motion.button>
+            <small>765 files · FREE — View Online</small><span className="catArrow">→</span></motion.button>
           <motion.button className="catCard" variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={5}
             whileHover={{y:-6,scale:1.02}} whileTap={{scale:.97}} onClick={()=>goPage('esheet')}>
             <span className="catIcon">🫧</span><b>E-Sheet Maker</b>
             <p>Bubble sheet with your institute name and logo, print-ready.</p>
-            <small>5 free on the website →</small></motion.button>
+            <small>5 free on the website</small><span className="catArrow">→</span></motion.button>
         </div>
         <div className="marquee"><div className="marqueeTrack">{[...Array(2)].map((_,k)=><span key={k}>Biology ✦ Chemistry ✦ Physics ✦ Mathematics ✦ English ✦ Urdu ✦ Islamiyat ✦ Computer Science ✦ Pakistan Studies ✦ Tarjuma-tul-Quran ✦&nbsp;</span>)}</div></div>
         <h3 className="secTitle">Select a Class</h3>
         <div className="classGrid">{['9','10','11','12'].map(c=>
           <motion.button key={c} className="classCard" variants={fadeUp} initial="hidden" whileInView="show" viewport={{once:true}} custom={+c-9} whileHover={{y:-6,scale:1.02}} whileTap={{scale:.97}} onClick={()=>{setCls(c);setSubject('');goPage('make')}}>
             <b>Class {c}</b><span>{index?.classes[c]?.total.toLocaleString()||''} questions</span>
-            <small>{Object.keys(index?.classes[c]?.subjects||{}).length} subjects →</small></motion.button>)}
+            <small>{Object.keys(index?.classes[c]?.subjects||{}).length} subjects</small><span className="catArrow">→</span></motion.button>)}
         </div>
       </>}
 
@@ -642,9 +642,9 @@ export default function App(){
           <button disabled>10 · Coming Soon</button><button disabled>12 · Coming Soon</button></div>
           <input placeholder="Search board or subject…" value={pastQ} onChange={e=>setPastQ(e.target.value)}/></div>
         <div className="docGrid">{past.filter(p=>p.class===pastCls&&(!pastQ||(p.board+p.subject).toLowerCase().includes(pastQ.toLowerCase()))).slice(0,120).map((p,i)=>
-          <article key={i} className="docCard"><b>{p.subject}</b><span>{p.board} · {p.group} · {p.type}</span>
+          <article key={i} className="docCard clickable" onClick={()=>openOverlay('viewer',{title:`${p.subject} — ${p.board} · ${p.group} · ${p.type}`,url:p.url})}><b>{p.subject}</b><span>{p.board} · {p.group} · {p.type}</span>
             <div className="docBtns"><button className="primary" onClick={()=>openOverlay('viewer',{title:`${p.subject} — ${p.board} · ${p.group} · ${p.type}`,url:p.url})}>👁 View Online</button>
-            <a className="ghost" href={p.url} download target="_blank" rel="noreferrer">⬇ Download</a></div></article>)}
+            <a className="ghost" href={p.url} download target="_blank" rel="noreferrer" onClick={e=>e.stopPropagation()}>⬇ Download</a></div></article>)}
         </div>{!past.length&&<p className="empty">Loading Past Papers…</p>}</section>}
 
       {DOC_CAT_KEYS.includes(page as DocCat)&&(()=>{const cat=page as DocCat;const c=DOC_CATS[cat]
@@ -658,10 +658,10 @@ export default function App(){
             <button className={docCls==='all'?'on':''} onClick={()=>setDocCls('all')}>All Classes</button>
             {classes.map(cl=><button key={cl} className={docCls===cl?'on':''} onClick={()=>setDocCls(cl)}>Class {cl}</button>)}</div>
             <input placeholder="Search…" value={docQ} onChange={e=>setDocQ(e.target.value)}/></div>
-          <div className="docGrid">{items.map((d,i)=><article key={i} className="docCard"><b>{d.title}</b>
+          <div className="docGrid">{items.map((d,i)=><article key={i} className="docCard clickable" onClick={()=>openOverlay('viewer',{title:d.title,url:d.url})}><b>{d.title}</b>
             <span>Class {d.class}{d.pages?` · ${d.pages} pages`:''} · FREE</span>
             <div className="docBtns"><button className="primary" onClick={()=>openOverlay('viewer',{title:d.title,url:d.url})}>👁 View Online</button>
-            <a className="ghost" href={d.url} download target="_blank" rel="noreferrer">⬇ Download</a></div></article>)}</div>
+            <a className="ghost" href={d.url} download target="_blank" rel="noreferrer" onClick={e=>e.stopPropagation()}>⬇ Download</a></div></article>)}</div>
           {!docs.length&&<p className="empty">Loading {c.title}…</p>}
           {!!docs.length&&!items.length&&<p className="empty">No files found.</p>}
         </section>})()}
