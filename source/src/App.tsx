@@ -114,7 +114,7 @@ export default function App(){
   const [paperTime,setPaperTime]=useState('')
   const [logo,setLogo]=useState(()=>localStorage.getItem('apg-logo')||'')
 
-  useEffect(()=>{ fetch(`${BASE}/data/index.json`).then(r=>r.json()).then(setIndex).catch(()=>setErr('Question bank load nahi hua — internet check karein.')) },[])
+  useEffect(()=>{ fetch(`${BASE}/data/index.json`).then(r=>r.json()).then(setIndex).catch(()=>setErr('Question bank could not be loaded — please check your internet connection.')) },[])
   useEffect(()=>{ if(page==='material'&&!docs.length) fetch(`${BASE}/docs.json`).then(r=>r.json()).then(setDocs).catch(()=>{})
     if(page==='past'&&!past.length) fetch(`${BASE}/past_papers.json`).then(r=>r.json()).then(setPast).catch(()=>{}) },[page])
   useEffect(()=>{ localStorage.setItem('apg-institute',institute) },[institute])
@@ -144,7 +144,7 @@ export default function App(){
     setMedium(info.mediums.includes('English')?'English':info.mediums[0])
     setLoading(true)
     try{ const data:Q[]=await (await fetch(`${BASE}/data/${info.file}`)).json(); setQuestions(data) }
-    catch{ setErr('Subject load nahi hua.') } finally{ setLoading(false) }
+    catch{ setErr('Subject could not be loaded.') } finally{ setLoading(false) }
   }
   const chapterList = useMemo(()=>{
     const m=new Map<number,string>()
@@ -185,11 +185,11 @@ export default function App(){
       return [...ex,...rest]
     }
     setPicked([...take('mcq',20),...take('short',20),...take('long',5)])
-    setNotice('Auto Pick ho gaya — har dafa naye sawal aayenge, aap ki hidayat ke mutabiq.')
+    setNotice('Auto Pick done — new questions every time, following your rules.')
   }
   function generateBoard(){
-    if(!subject){ setNotice('Pehle subject chunein.'); return }
-    if(!premiumFor(cls)){ setPage('premium'); setNotice('Board Pattern Paper website par Premium se khulta hai.'); return }
+    if(!subject){ setNotice('Please select a subject first.'); return }
+    if(!premiumFor(cls)){ setPage('premium'); setNotice('Board Pattern Paper on the website requires Premium.'); return }
     const pat=patternFor(cls,subject); if(!pat) return
     const all=questions.filter(q=>q.medium===baseMedium&&!(smart&&smartExcluded.has(q.id))&&!/past paper|model paper/i.test(q.section)&&q.chapter_no>0)
     const order=[...new Set(all.map(q=>q.chapter_no))].sort((a,b)=>a-b)
@@ -254,7 +254,7 @@ export default function App(){
       items.forEach(it=>allPicked.push(it.q))
       secs.push({label,attempt,each,items}) })
     setPicked(allPicked); setBoardSecs(secs)
-    setNotice(`Board Pattern paper tayyar — ${portion===100?'Full Book':portion+'% Book'} · Chapters ${allowed[0]}–${allowed[allowed.length-1]} · Total ${pat[0]} marks · Time ${pat[1]}. Har dafa naye sawal aayenge.`)
+    setNotice(`Board Pattern paper is ready — ${portion===100?'Full Book':portion+'% Book'} · Chapters ${allowed[0]}–${allowed[allowed.length-1]} · Total ${pat[0]} marks · Time ${pat[1]}. New questions every time.`)
   }
   // ---- Firebase Premium login (same account/device binding as app) ----
   function deviceId(){ let d=localStorage.getItem('pgDevice')||''
@@ -266,47 +266,47 @@ export default function App(){
   async function checkPremium(email:string,token:string,silent=false){
     const url=`https://firestore.googleapis.com/v1/projects/${FB_PROJ}/databases/(default)/documents/users/${encodeURIComponent(email)}`
     let r:Response; try{ r=await fetch(url,{headers:{Authorization:'Bearer '+token},cache:'no-store'}) }
-    catch{ if(silent) return; setLoginMsg('Internet check karein.'); return }
+    catch{ if(silent) return; setLoginMsg('Please check your internet connection.'); return }
     if(!r.ok){ if(silent&&r.status!==404) return
       setPremiumPkg(''); setPremiumExp(''); localStorage.removeItem('pgPremium'); localStorage.removeItem('pgPremiumExpiry')
-      if(!silent) setLoginMsg(r.status===404?'Login ho gaya — abhi Premium active nahi hai. Premium ke liye WhatsApp karein.':'Premium record nahi parha gaya.'); return }
+      if(!silent) setLoginMsg(r.status===404?'You are logged in — Premium is not active yet. Please contact us on WhatsApp for Premium.':'Premium record could not be read.'); return }
     const d=await r.json(), f=d.fields||{}
     const pkg=f.package?.stringValue||'', expiry=f.expiry?.stringValue||'', dev=f.device?.stringValue||''
     if(expiry&&new Date(expiry)<new Date()){ setPremiumPkg(''); localStorage.removeItem('pgPremium')
-      if(!silent) setLoginMsg('Premium khatam ho gaya hai.'); return }
+      if(!silent) setLoginMsg('Your Premium has expired.'); return }
     const cur=deviceId()
     if(dev&&dev!==cur){ setPremiumPkg(''); localStorage.removeItem('pgPremium')
-      if(!silent) setLoginMsg('Ye account doosri device par active hai. Device badli hai to WhatsApp par Device Reset karwayen.'); return }
+      if(!silent) setLoginMsg('This account is active on another device. If you changed your device, please request a Device Reset on WhatsApp.'); return }
     if(!dev){ try{ await fetch(url+'?updateMask.fieldPaths=device',{method:'PATCH',
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
       body:JSON.stringify({fields:{device:{stringValue:cur}}})}) }catch{} }
     setPremiumPkg(pkg); setPremiumExp(expiry)
     localStorage.setItem('pgPremium',pkg); localStorage.setItem('pgPremiumExpiry',expiry)
-    if(!silent) setLoginMsg(`👑 Premium active hai — ${pkg}${expiry?' · Expiry '+expiry:''}`)
+    if(!silent) setLoginMsg(`👑 Premium is active — ${pkg}${expiry?' · Expiry '+expiry:''}`)
   }
   async function premiumLogin(){
     const email=gmail.trim().toLowerCase()
-    if(!email.includes('@')||gpass.length<6){ setLoginMsg('Gmail aur kam az kam 6 haroof ka password likhen.'); return }
-    setLoginMsg('Login ho raha hai…')
+    if(!email.includes('@')||gpass.length<6){ setLoginMsg('Please enter your Gmail and a password of at least 6 characters.'); return }
+    setLoginMsg('Logging in…')
     try{ let auth; try{ auth=await fbAuth(email,gpass,false) }
       catch(e:any){ try{ auth=await fbAuth(email,gpass,true) }
-        catch(e2:any){ throw new Error(/EMAIL_EXISTS/.test(e2.message)?'Password ghalat hai':e2.message) } }
+        catch(e2:any){ throw new Error(/EMAIL_EXISTS/.test(e2.message)?'Incorrect password':e2.message) } }
       const lr=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FB_KEY}`,
         {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:auth.idToken})})
       const ld=await lr.json()
       if(!ld.users?.[0]?.emailVerified){
         await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=${FB_KEY}`,
           {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestType:'VERIFY_EMAIL',idToken:auth.idToken})})
-        setLoginMsg('Verification email bhej di hai — Gmail inbox (aur Spam) mein link dabayen, phir dobara Login karen.'); return }
+        setLoginMsg('Verification email sent — please tap the link in your Gmail inbox (and Spam), then log in again.'); return }
       localStorage.setItem('pgGmail',email); localStorage.setItem('pgToken',auth.idToken)
       localStorage.setItem('pgRefresh',auth.refreshToken||''); localStorage.setItem('pgTokenTs',String(Date.now()))
       await checkPremium(email,auth.idToken)
-    }catch(e:any){ setLoginMsg('Login nahi hua: '+e.message) } }
+    }catch(e:any){ setLoginMsg('Login failed: '+e.message) } }
   async function forgotPass(){
-    const email=gmail.trim().toLowerCase(); if(!email.includes('@')){ setLoginMsg('Pehle Gmail likhen.'); return }
+    const email=gmail.trim().toLowerCase(); if(!email.includes('@')){ setLoginMsg('Please enter your Gmail first.'); return }
     const r=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=${FB_KEY}`,
       {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestType:'PASSWORD_RESET',email})})
-    setLoginMsg(r.ok?'Password reset email bhej di gayi hai — inbox/Spam check karein.':'Reset email nahi bheji ja saki.') }
+    setLoginMsg(r.ok?'Password reset email sent — please check your inbox/Spam.':'Password reset email could not be sent.') }
   async function autoPremiumCheck(){
     const email=(localStorage.getItem('pgGmail')||'').trim().toLowerCase(); if(!email) return
     let token=localStorage.getItem('pgToken')||''
@@ -320,15 +320,15 @@ export default function App(){
           localStorage.setItem('pgTokenTs',String(Date.now())) } }catch{} }
     if(token) checkPremium(email,token,true) }
   function logoutPremium(){ ['pgPremium','pgPremiumExpiry','pgToken','pgRefresh'].forEach(k=>localStorage.removeItem(k))
-    setPremiumPkg(''); setPremiumExp(''); setLoginMsg('Logout ho gaya.') }
+    setPremiumPkg(''); setPremiumExp(''); setLoginMsg('You have been logged out.') }
   // ---- E-Sheet ----
   function openESheet(){
-    if(!premiumActive&&esUsed>=5){ setPage('premium'); setNotice('5 free E-Sheets poori ho gayi hain — mazeed ke liye Premium lein.'); return }
+    if(!premiumActive&&esUsed>=5){ setPage('premium'); setNotice('You have used all 5 free E-Sheets — please get Premium for more.'); return }
     if(!premiumActive){ const n=esUsed+1; setEsUsed(n); localStorage.setItem('pgEsFreeUsed',String(n)) }
     setEsPreview(true) }
   function savePaper(){
     const item={id:Date.now(),title:`Class ${cls} ${subject}`,date:new Date().toLocaleDateString(),cls,subject,medium,ids:picked.map(q=>q.id),questions:picked}
-    const next=[item,...saved].slice(0,50); setSaved(next); localStorage.setItem('apg-saved',JSON.stringify(next)); setNotice('Paper save ho gaya.')
+    const next=[item,...saved].slice(0,50); setSaved(next); localStorage.setItem('apg-saved',JSON.stringify(next)); setNotice('Paper saved.')
   }
   function addOwn(){
     if(!ownText.trim()) return
@@ -343,14 +343,14 @@ export default function App(){
       <div className="brand"><img src={`${BASE}/logo.png`} alt=""/><div><b>APlusPaperGen</b><span>by Shami Academy</span></div></div>
       <nav>{nav.map(([p,icon,label])=><button key={p} className={page===p?'active':''} onClick={()=>setPage(p)}><i>{icon}</i>{label}</button>)}</nav>
       <div className="sideStat"><b>{index?index.total.toLocaleString():'…'}</b><span>questions · Classes 9–12</span></div>
-      <a className="waBtn" href={WA} target="_blank">WhatsApp par rabta</a>
+      <a className="waBtn" href={WA} target="_blank">Contact on WhatsApp</a>
     </aside>
 
     <main>
       <motion.header className="top" key={page} initial={{opacity:0,y:-14}} animate={{opacity:1,y:0}} transition={{duration:.4}}>
-        <div><h1>{page==='home'?'Assalam-o-Alaikum, Teacher Sahib':nav.find(n=>n[0]===page)?.[2]}</h1>
-        <p>{page==='home'?'Board pattern paper, past papers aur E-Sheet — sab ek hi jagah.':'APlusPaperGen by Shami Academy'}</p></div>
-        <button className="primary" onClick={()=>setPage('make')}>+ Naya Paper</button>
+        <div><h1>{page==='home'?'Welcome, Teacher':nav.find(n=>n[0]===page)?.[2]}</h1>
+        <p>{page==='home'?'Board pattern papers, past papers and E-Sheets — all in one place.':'APlusPaperGen by Shami Academy'}</p></div>
+        <button className="primary" onClick={()=>setPage('make')}>+ New Paper</button>
       </motion.header>
       {err&&<div className="alert">{err}</div>}
       {notice&&<div className="notice" onClick={()=>setNotice('')}>{notice} ✕</div>}
@@ -358,39 +358,39 @@ export default function App(){
       {page==='home'&&<>
         <section className="hero"><div className="blob b1"/><div className="blob b2"/>
           <motion.div variants={fadeUp} initial="hidden" animate="show"><span className="eyebrow">PAIRING SCHEME 2027 · PUNJAB BOARDS</span>
-          <h2>Paper banana ab<br/><em>chand minute</em> ka kaam.</h2>
-          <p>Quarter, Half ya Full Book — board pattern ke mutabiq sawal khud muntakhib hon, ya apni marzi se chunein. Institute ke naam ke saath print-ready paper.</p>
-          <div className="heroBtns"><button className="primary big" onClick={()=>setPage('make')}>Paper Banana Shuru Karein →</button>
-          <button className="ghost big" onClick={()=>setPage('past')}>Past Papers Dekhein</button></div></motion.div>
+          <h2>Make a paper in<br/><em>just minutes.</em></h2>
+          <p>Quarter, Half or Full Book — questions are selected automatically according to the board pattern, or pick your own. A print-ready paper with your institute name.</p>
+          <div className="heroBtns"><button className="primary big" onClick={()=>setPage('make')}>Start Making a Paper →</button>
+          <button className="ghost big" onClick={()=>setPage('past')}>View Past Papers</button></div></motion.div>
           <motion.div className="heroCard" initial={{opacity:0,rotate:6,y:40}} animate={{opacity:1,rotate:0,y:0}} transition={{duration:.8,delay:.25,ease:[.22,1,.36,1]}}><div className="paperMock"><b>{institute||'Your Institute Name'}</b><span>Class 10 · Biology · Board Pattern</span>
             {['Q.1  Multiple Choice Questions  (20)','Q.2  Short Questions  (40)','Q.3  Long Questions  (40)'].map(s=><p key={s}>{s}</p>)}
             <div className="mockLine"/><div className="mockLine short"/></div></motion.div>
         </section>
         <section className="stats">
-          <motion.div variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={0}><b><CountUp to={index?.total||65458}/></b><span>Sawal Bank</span></motion.div>
+          <motion.div variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={0}><b><CountUp to={index?.total||65458}/></b><span>Question Bank</span></motion.div>
           <motion.div variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={1}><b><CountUp to={765}/></b><span>Past Papers 2026</span></motion.div>
           <motion.div variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={2}><b>9–12</b><span>Classes</span></motion.div>
           <motion.div variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={3}><b><CountUp to={6}/></b><span>Paper Styles</span></motion.div>
         </section>
         <div className="marquee"><div className="marqueeTrack">{[...Array(2)].map((_,k)=><span key={k}>Biology ✦ Chemistry ✦ Physics ✦ Mathematics ✦ English ✦ Urdu ✦ Islamiyat ✦ Computer Science ✦ Pakistan Studies ✦ Tarjuma-tul-Quran ✦&nbsp;</span>)}</div></div>
-        <h3 className="secTitle">Class chunein</h3>
+        <h3 className="secTitle">Select a Class</h3>
         <div className="classGrid">{['9','10','11','12'].map(c=>
           <motion.button key={c} className="classCard" variants={fadeUp} initial="hidden" whileInView="show" viewport={{once:true}} custom={+c-9} whileHover={{y:-6,scale:1.02}} whileTap={{scale:.97}} onClick={()=>{setCls(c);setSubject('');setPage('make')}}>
-            <b>Class {c}</b><span>{index?.classes[c]?.total.toLocaleString()||''} sawal</span>
+            <b>Class {c}</b><span>{index?.classes[c]?.total.toLocaleString()||''} questions</span>
             <small>{Object.keys(index?.classes[c]?.subjects||{}).length} subjects →</small></motion.button>)}
         </div>
         <div className="featureGrid">
-          {[['Board Pattern','Pairing Scheme 2027 ke mutabiq MCQ, Short aur Long ki taqseem.'],
-            ['Past & Model Papers','2026 ke tamam Punjab boards ke asal papers, muft.'],
-            ['E-Sheet Maker','Institute ke naam aur logo ke saath bubble sheet.'],
-            ['Smart Syllabus','2026-27 ke deleted topics khud bahar.']].map(([t,d])=>
+          {[['Board Pattern','MCQ, Short and Long distribution according to Pairing Scheme 2027.'],
+            ['Past & Model Papers','Real 2026 papers from all Punjab boards, free.'],
+            ['E-Sheet Maker','Bubble sheet with your institute name and logo.'],
+            ['Smart Syllabus','Deleted 2026-27 topics are excluded automatically.']].map(([t,d])=>
             <motion.article key={t} variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} whileHover={{y:-5}}><h4>{t}</h4><p>{d}</p></motion.article>)}
         </div>
       </>}
 
       {page==='make'&&<section className="work">
         <div className="panel controls">
-          <label>Paper ki qisam</label>
+          <label>Paper Type</label>
           <div className="seg">{([['board','Board Pattern'],['own','Own Pattern'],['past','Past / Model']] as const).map(([m,l])=>
             <button key={m} className={mode===m?'on':''} onClick={()=>setMode(m)}>{l}</button>)}</div>
           <label>Class</label>
@@ -400,41 +400,41 @@ export default function App(){
             <button key={s} className={subject===s?'on':''} onClick={()=>openSubject(s)}>{s}<small>{subjects[s].count.toLocaleString()}</small></button>)}</div>
           {subject&&<><label>Medium</label>
           <div className="seg">{[...subjects[subject].mediums,...(subjects[subject].mediums.includes('English')&&subjects[subject].mediums.includes('Urdu')?['Bilingual']:[])].map(m=><button key={m} className={medium===m?'on':''} onClick={()=>{setMedium(m);setPicked([]);setChapters([]);setBoardSecs(null)}}>{m}</button>)}</div>
-          <label className="smartToggle"><input type="checkbox" checked={smart} onChange={e=>setSmart(e.target.checked)}/> 📘 Smart Syllabus 2026-27 <small>(deleted topics bahar)</small></label>
-          {mode==='board'&&<><label>Book ka hissa</label>
+          <label className="smartToggle"><input type="checkbox" checked={smart} onChange={e=>setSmart(e.target.checked)}/> 📘 Smart Syllabus 2026-27 <small>(deleted topics excluded)</small></label>
+          {mode==='board'&&<><label>Portion of Book</label>
           <div className="seg">{[[25,'Quarter'],[50,'Half'],[75,'75%'],[100,'Full']].map(([v,l])=>
             <button key={v} className={portion===v?'on':''} onClick={()=>setPortion(v as number)}>{l}</button>)}</div>
           <button className="ghost wide" onClick={()=>{const pat=patternFor(cls,subject)
-            alert(`Pairing Scheme 2027 — Class ${cls} ${subject}\nTotal ${pat[0]} marks, Time ${pat[1]}\n\n`+pat[2].map((sec:any)=>`${sec[0]} — attempt ${sec[2]} x ${sec[3]} = ${sec[2]*sec[3]}`).join('\n'))}}>🔗 Pairing Scheme 2027 Dekhen</button></>}
-          <label>Chapters <small>{premiumFor(cls)?'(👑 Premium — tamam khule)':'(pehla free, baqi Premium)'}</small></label>
+            alert(`Pairing Scheme 2027 — Class ${cls} ${subject}\nTotal ${pat[0]} marks, Time ${pat[1]}\n\n`+pat[2].map((sec:any)=>`${sec[0]} — attempt ${sec[2]} x ${sec[3]} = ${sec[2]*sec[3]}`).join('\n'))}}>🔗 View Pairing Scheme 2027</button></>}
+          <label>Chapters <small>{premiumFor(cls)?'(👑 Premium — all unlocked)':'(first free, rest Premium)'}</small></label>
           <div className="chapters">{chapterList.map(([no,name],i)=>
             <button key={no} className={chapters.includes(no)?'on':''} onClick={()=>{
-              if(i>0&&!premiumFor(cls)){setPage('premium');setNotice('Ye chapter Premium se khulega.');return}
+              if(i>0&&!premiumFor(cls)){setPage('premium');setNotice('This chapter requires Premium.');return}
               setChapters(c=>c.includes(no)?c.filter(x=>x!==no):[...c,no])}}>
               {i>0&&!premiumFor(cls)?'🔒 ':premiumFor(cls)?'👑 ':''}{name}</button>)}</div></>}
-          <label>Institute ka naam</label>
+          <label>Institute Name</label>
           <input value={institute} onChange={e=>setInstitute(e.target.value)} placeholder="e.g. Shami Academy"/>
           <label>Institute logo</label>
           <input type="file" accept="image/*" onChange={e=>{const f=e.target.files?.[0];if(!f)return
             const r=new FileReader();r.onload=()=>{const v=String(r.result);setLogo(v);try{localStorage.setItem('apg-logo',v)}catch{}};r.readAsDataURL(f)}}/>
-          {logo&&<button className="ghost wide" onClick={()=>{setLogo('');localStorage.removeItem('apg-logo')}}>Logo Hatayen</button>}
+          {logo&&<button className="ghost wide" onClick={()=>{setLogo('');localStorage.removeItem('apg-logo')}}>Remove Logo</button>}
           <label>Paper date / time</label>
           <div className="dateRow"><input type="date" value={paperDate} onChange={e=>setPaperDate(e.target.value)}/>
           <input placeholder="Time e.g. 2:00 Hours" value={paperTime} onChange={e=>setPaperTime(e.target.value)}/></div>
-          <label>Long question ke har part ke marks</label>
+          <label>Marks for Each Part of a Long Question</label>
           <input type="number" min={1} max={10} value={longPart} onChange={e=>setLongPart(+e.target.value||4)}/>
         </div>
 
         <div className="panel picker">
-          {!subject?<div className="empty"><h3>Pehle subject chunein</h3><p>Class {cls} ke subjects bayein taraf hain.</p></div>:
-          loading?<div className="empty">Sawal load ho rahe hain…</div>:<>
+          {!subject?<div className="empty"><h3>Select a Subject First</h3><p>Class {cls} subjects are on the left.</p></div>:
+          loading?<div className="empty">Loading questions…</div>:<>
           <div className="pickerHead"><h3>Class {cls} · {subject} · {medium}</h3>
-            <input placeholder="Sawal talash karein…" value={search} onChange={e=>setSearch(e.target.value)}/></div>
+            <input placeholder="Search questions…" value={search} onChange={e=>setSearch(e.target.value)}/></div>
           <div className="seg types">{[['mcq','MCQ · 1'],['short','Short · 2'],['long','Long'],['quick','Quick Check · 2']].map(([t,l])=>
             <button key={t} className={typeTab===t?'on':''} onClick={()=>setTypeTab(t)}>{l}{countBy(t)?` · ✓${countBy(t)}`:''}</button>)}</div>
-          <div className="pickSummary"><span>{visible.length} sawal</span><span>✓ {picked.length} Pick</span><span>{totalMarks} marks</span></div>
-          <div className="ownRow"><input placeholder="Apna sawal likhein…" value={ownText} onChange={e=>setOwnText(e.target.value)}/>
-            <button onClick={addOwn}>+ Shamil</button></div>
+          <div className="pickSummary"><span>{visible.length} questions</span><span>✓ {picked.length} Pick</span><span>{totalMarks} marks</span></div>
+          <div className="ownRow"><input placeholder="Write your own question…" value={ownText} onChange={e=>setOwnText(e.target.value)}/>
+            <button onClick={addOwn}>+ Add</button></div>
           <div className="qlist">{visible.map((q,qi)=>
             <motion.article key={q.id} layout initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{duration:.3}} className={picked.some(x=>x.id===q.id)?'q picked':'q'} onClick={()=>togglePick(q)}>
               <div className="qTop"><span className="qNo">{qi+1}</span><span className="tag">{q.section}</span><span className="tag soft">{q.chapter}</span></div>
@@ -443,7 +443,7 @@ export default function App(){
               {q.options&&<ol className="opts">{q.options.map((o,i)=><li key={i}>{'ABCD'[i]}. <Tex text={o}/>{medium==='Bilingual'&&pairOf(q)?.options?.[i]?<span dir="rtl" className="urduLine"> · {pairOf(q)!.options![i]}</span>:null}</li>)}</ol>}
               <b className="pickMark">{picked.some(x=>x.id===q.id)?'✓ Pick':'+ Pick'}</b>
             </motion.article>)}
-            {!visible.length&&<p className="empty">Is hisse mein sawal nahi mile.</p>}</div>
+            {!visible.length&&<p className="empty">No questions found in this section.</p>}</div>
           </>}
         </div>
 
@@ -451,7 +451,7 @@ export default function App(){
           <h3>Paper Tray</h3>
           <div className="trayNums"><div><b>{countBy('mcq')}</b><span>MCQ</span></div><div><b>{countBy('short')}</b><span>Short</span></div>
           <div><b>{countBy('long')}</b><span>Long</span></div><div><b>{totalMarks}</b><span>Total Marks</span></div></div>
-          <button className="ghost wide" onClick={autoPick}>{mode==='board'?'⚡ Board Pattern Paper Banayen':'⚡ Auto Pick'}</button>
+          <button className="ghost wide" onClick={autoPick}>{mode==='board'?'⚡ Generate Board Pattern Paper':'⚡ Auto Pick'}</button>
           <label>Paper style</label>
           <select value={paperStyle} onChange={e=>setPaperStyle(e.target.value as any)}>
             <option value="board">Board Style</option><option value="standard">Standard</option>
@@ -461,39 +461,39 @@ export default function App(){
           <input type="range" min={8} max={24} value={fontSize} onChange={e=>setFontSize(+e.target.value)}/>
           <button className="primary wide" disabled={!picked.length} onClick={()=>setPreview(true)}>Paper Preview →</button>
           <button className="ghost wide" disabled={!picked.length} onClick={savePaper}>Save Paper</button>
-          <button className="ghost wide" disabled={!picked.length} onClick={()=>{setPicked([]);setBoardSecs(null)}}>Tray Khali Karein</button>
-          {picked.length>0&&<><button className="ghost wide" onClick={()=>setPicked(shuffle(picked))}>🔀 Sawal Shuffle</button>
+          <button className="ghost wide" disabled={!picked.length} onClick={()=>{setPicked([]);setBoardSecs(null)}}>Clear Tray</button>
+          {picked.length>0&&<><button className="ghost wide" onClick={()=>setPicked(shuffle(picked))}>🔀 Shuffle Questions</button>
           <div className="trayList">{picked.slice(0,30).map((q,i)=>
             <div key={q.id+i}><span>{i+1}. {q.question.slice(0,42)}…</span>
             <button onClick={()=>setPicked(picked.filter((_,j)=>j!==i))}>✕</button></div>)}
-            {picked.length>30&&<small>…aur {picked.length-30} sawal</small>}</div></>}
+            {picked.length>30&&<small>…and {picked.length-30} more questions</small>}</div></>}
         </aside>
       </section>}
 
       {page==='past'&&<section className="panel">
         <div className="pickerHead"><div className="seg">{['9','11'].map(c=><button key={c} className={pastCls===c?'on':''} onClick={()=>setPastCls(c)}>Class {c}</button>)}
-          <button disabled>10 · Jald</button><button disabled>12 · Jald</button></div>
-          <input placeholder="Board ya subject talash karein…" value={pastQ} onChange={e=>setPastQ(e.target.value)}/></div>
+          <button disabled>10 · Coming Soon</button><button disabled>12 · Coming Soon</button></div>
+          <input placeholder="Search board or subject…" value={pastQ} onChange={e=>setPastQ(e.target.value)}/></div>
         <div className="docGrid">{past.filter(p=>p.class===pastCls&&(!pastQ||(p.board+p.subject).toLowerCase().includes(pastQ.toLowerCase()))).slice(0,120).map((p,i)=>
-          <a key={i} className="docCard" href={p.url} target="_blank"><b>{p.subject}</b><span>{p.board} · {p.group} · {p.type}</span><small>Kholein / Download →</small></a>)}
-        </div>{!past.length&&<p className="empty">Past Papers load ho rahe hain…</p>}</section>}
+          <a key={i} className="docCard" href={p.url} target="_blank"><b>{p.subject}</b><span>{p.board} · {p.group} · {p.type}</span><small>Open / Download →</small></a>)}
+        </div>{!past.length&&<p className="empty">Loading Past Papers…</p>}</section>}
 
       {page==='material'&&<section className="panel">
         {['pairing','smart','model','test'].map(sec=>{const items=docs.filter(d=>d.section===sec); if(!items.length)return null
           return <div key={sec}><h3 className="secTitle">{{pairing:'Pairing Scheme',smart:'Smart Syllabus 2026-27',model:'Model Papers',test:'PECTAA Provided Test Series'}[sec]}</h3>
           <div className="docGrid">{items.map((d,i)=><a key={i} className="docCard" href={d.url} target="_blank"><b>{d.title}</b>
-            <span>Class {d.class}{d.pages?` · ${d.pages} pages`:''} · FREE</span><small>Kholein / Download →</small></a>)}</div></div>})}
-        {!docs.length&&<p className="empty">Board Material load ho raha hai…</p>}</section>}
+            <span>Class {d.class}{d.pages?` · ${d.pages} pages`:''} · FREE</span><small>Open / Download →</small></a>)}</div></div>})}
+        {!docs.length&&<p className="empty">Loading Board Material…</p>}</section>}
 
       {page==='saved'&&<section className="panel"><div className="docGrid">
-        {saved.map(s=><article key={s.id} className="docCard"><b>{s.title}</b><span>{s.date} · {s.questions?.length||0} sawal</span>
-          <button className="ghost" onClick={()=>{setCls(s.cls);setSubject(s.subject);setMedium(s.medium);setPicked(s.questions||[]);setPage('make')}}>Dobara Kholein</button>
+        {saved.map(s=><article key={s.id} className="docCard"><b>{s.title}</b><span>{s.date} · {s.questions?.length||0} questions</span>
+          <button className="ghost" onClick={()=>{setCls(s.cls);setSubject(s.subject);setMedium(s.medium);setPicked(s.questions||[]);setPage('make')}}>Open Again</button>
           <button className="ghost" onClick={()=>{const next=saved.filter((x:any)=>x.id!==s.id);setSaved(next);localStorage.setItem('apg-saved',JSON.stringify(next))}}>Delete</button></article>)}
-        {!saved.length&&<p className="empty">Abhi koi paper save nahi hua.</p>}</div></section>}
+        {!saved.length&&<p className="empty">No papers saved yet.</p>}</div></section>}
 
       {page==='esheet'&&<section className="panel">
         <h3 className="secTitle" style={{marginTop:0}}>🫧 E-Sheet Maker</h3>
-        <p>{premiumActive?'👑 Premium — unlimited E-Sheets':`Free E-Sheets baqi: ${Math.max(0,5-esUsed)} / 5`}</p>
+        <p>{premiumActive?'👑 Premium — unlimited E-Sheets':`Free E-Sheets remaining: ${Math.max(0,5-esUsed)} / 5`}</p>
         <div className="esForm">
           <label>Class</label>
           <div className="seg">{['9','10','11','12'].map(c=><button key={c} className={esCls===c?'on':''} onClick={()=>setEsCls(c)}>{c}</button>)}</div>
@@ -503,13 +503,13 @@ export default function App(){
           <label>Board</label>
           <select value={esBoard} onChange={e=>setEsBoard(e.target.value)}>
             {['BISE Lahore','BISE Gujranwala','BISE Rawalpindi','BISE Faisalabad','BISE Multan','BISE Bahawalpur','BISE Sargodha','BISE D.G. Khan','BISE Sahiwal'].map(b=><option key={b}>{b}</option>)}</select>
-          <label>Institute ka naam</label>
+          <label>Institute Name</label>
           <input value={institute} onChange={e=>setInstitute(e.target.value)} placeholder="e.g. Shami Academy"/>
-          <button className="primary wide" onClick={openESheet}>🫧 E-Sheet Banayen</button>
+          <button className="primary wide" onClick={openESheet}>🫧 Generate E-Sheet</button>
         </div>
         <div className="panel loginCard">
           <h3 className="secTitle" style={{marginTop:0}}>👑 Premium Login</h3>
-          {premiumActive?<><p><b>Premium active hai</b> — {premiumPkg}{premiumExp?` · Expiry ${premiumExp}`:''}</p>
+          {premiumActive?<><p><b>Premium is active</b> — {premiumPkg}{premiumExp?` · Expiry ${premiumExp}`:''}</p>
             <button className="ghost" onClick={logoutPremium}>Logout</button></>
           :<><label>Your Gmail</label>
             <input value={gmail} onChange={e=>setGmail(e.target.value)} placeholder="you@gmail.com"/>
@@ -521,22 +521,22 @@ export default function App(){
         </div></section>}
 
       {page==='premium'&&<section>
-        <div className="hero small"><div><span className="eyebrow">PREMIUM</span><h2>Tamam chapters,<br/><em>bina rukawat.</em></h2>
-        <p>Board Pattern, tamam chapters aur unlimited E-Sheet. Activation aap ki Gmail par, ek device ke liye.</p></div></div>
+        <div className="hero small"><div><span className="eyebrow">PREMIUM</span><h2>All chapters,<br/><em>without interruption.</em></h2>
+        <p>Board Pattern, all chapters and unlimited E-Sheets. Activation on your Gmail, for one device.</p></div></div>
         <div className="priceGrid">
           {[['Matric','Classes 9 + 10'],['Inter','Classes 11 + 12']].map(([name,sub])=>
           <article key={name} className="priceCard"><h3>{name} Package</h3><p>{sub}</p>
             <ul><li>Rs 500 / month</li><li>Rs 1,000 / 3 months</li><li>Rs 4,000 / year</li></ul>
-            <a className="primary wide center" href={`${WA}?text=${encodeURIComponent('Assalam-o-Alaikum, mujhe APlusPaperGen '+name+' Premium chahiye.')}`} target="_blank">WhatsApp par Kharidein</a>
+            <a className="primary wide center" href={`${WA}?text=${encodeURIComponent('Hello, I want APlusPaperGen '+name+' Premium.')}`} target="_blank">Buy on WhatsApp</a>
           </article>)}
         </div></section>}
 
       <footer>APlusPaperGen by Shami Academy · <a href={`${BASE}/privacy.html`}>Privacy</a> · <a href={`${BASE}/terms.html`}>Terms</a> · <a href={`${BASE}/disclaimer.html`}>Disclaimer</a>
-        <span>Ye ek independent service hai, kisi board se wabasta nahi.</span></footer>
+        <span>This is an independent service, not affiliated with any board.</span></footer>
     </main>
 
     {preview&&<motion.div className="modal" initial={{opacity:0}} animate={{opacity:1}}><motion.div className="sheetWrap" initial={{y:50,opacity:0}} animate={{y:0,opacity:1}} transition={{type:'spring',stiffness:120,damping:18}}>
-      <div className="sheetBar"><button onClick={()=>setPreview(false)}>← Wapas</button>
+      <div className="sheetBar"><button onClick={()=>setPreview(false)}>← Back</button>
         <span className="sheetBarInfo">{medium} medium · {paperStyle}</span>
         <button className="primary" onClick={()=>window.print()}>Print / PDF Save</button></div>
       {(()=>{ const rtl=medium==='Urdu'
@@ -581,7 +581,7 @@ export default function App(){
     </motion.div></motion.div>}
 
     {esPreview&&<motion.div className="modal" initial={{opacity:0}} animate={{opacity:1}}><div className="sheetWrap">
-      <div className="sheetBar"><button onClick={()=>setEsPreview(false)}>← Wapas</button>
+      <div className="sheetBar"><button onClick={()=>setEsPreview(false)}>← Back</button>
         <button className="primary" onClick={()=>window.print()}>Print / PDF Save</button></div>
       {(()=>{ const pat=patternFor(esCls,esSubject)
         const mcqSec=pat[2].find((x:any)=>x[1]==='mcq'); const mcqN=mcqSec?mcqSec[2]:15
@@ -592,7 +592,7 @@ export default function App(){
           <p className="studentLine">Name: __________________ &nbsp; Roll No: __________ &nbsp; Date: __________</p></>
         const pages:any[]=[]
         pages.push(<div className="esPage" key="mcq">{head}<h3>MCQ Response Part</h3>
-          <p className="esNote">Har sawal ke liye sirf ek circle neelay ya kaalay pen se poora bharein.</p>
+          <p className="esNote">For each question, fill only one circle completely with a blue or black pen.</p>
           <div className="esMcqGrid">{Array.from({length:mcqN},(_,i)=>
             <div key={i} className="esMcqRow"><b>{i+1}.</b>{['A','B','C','D'].map(l=><span key={l} className="bubble">{l}</span>)}</div>)}</div>
           <div className="esAward"><span>MCQ Marks <i/></span><span>Subjective Marks <i/></span><span>Total <i/></span></div></div>)
