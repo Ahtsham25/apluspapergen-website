@@ -20,7 +20,7 @@ function CountUp({to}:{to:number}){
   const ref=useRef<HTMLSpanElement>(null); const inView=useInView(ref,{once:true}); const [n,setN]=useState(0)
   useEffect(()=>{ if(!inView) return; const t0=performance.now()
     const tick=(t:number)=>{ const k=Math.min(1,(t-t0)/1400); setN(Math.round(to*(1-Math.pow(1-k,3)))); if(k<1) requestAnimationFrame(tick) }
-    requestAnimationFrame(tick) },[inView,to])
+    requestAnimationFrame(tick); const f=setTimeout(()=>setN(to),1700); return ()=>clearTimeout(f) },[inView,to])
   return <span ref={ref}>{n.toLocaleString()}</span>
 }
 const fadeUp={hidden:{opacity:0,y:28},show:(i:number=0)=>({opacity:1,y:0,transition:{delay:i*0.09,duration:.55,ease:[.22,1,.36,1] as const}})}
