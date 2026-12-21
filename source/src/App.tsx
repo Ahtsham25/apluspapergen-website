@@ -43,15 +43,25 @@ function loadKatex(){
     sc.onload=()=>res((window as any).katex);sc.onerror=()=>res(null);document.head.appendChild(sc)
   });return katexReady
 }
+const SUB:Record<string,string>={'0':'₀','1':'₁','2':'₂','3':'₃','4':'₄','5':'₅','6':'₆','7':'₇','8':'₈','9':'₉','+':'₊','-':'₋'}
+const SUP:Record<string,string>={'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','+':'⁺','-':'⁻','n':'ⁿ','x':'ˣ'}
+export function plainFormula(t:string){
+  return t
+    .replace(/sqrt\s*\(/gi,'√(').replace(/->/g,'→').replace(/<=/g,'≤').replace(/>=/g,'≥')
+    .replace(/\bpi\b/g,'π').replace(/theta/gi,'θ').replace(/alpha/gi,'α').replace(/beta/gi,'β')
+    .replace(/\^\{?(-?[0-9+nx]+)\}?/g,(_m,g)=>[...g].map((c:string)=>SUP[c]||c).join(''))
+    .replace(/([A-Z][a-z]?|\))([0-9]+)(?=[A-Z\s),.:;]|$)/g,(_m,a,g)=>a+[...g].map((c:string)=>SUB[c]||c).join(''))
+    .replace(/_\{?([0-9]+)\}?/g,(_m,g)=>[...g].map((c:string)=>SUB[c]||c).join(''))
+}
 function Tex({text}:{text:string}){
   const [,force]=useState(0)
   useEffect(()=>{ if(text.includes('$')) loadKatex().then(()=>force(x=>x+1)) },[text])
   const k=(window as any).katex
-  if(!text.includes('$')||!k) return <>{text.replace(/\$/g,'')}</>
+  if(!text.includes('$')||!k) return <>{plainFormula(text.replace(/\$/g,''))}</>
   const parts=text.split(/\$([^$]+)\$/g)
   return <>{parts.map((part,i)=> i%2===1
     ? <span key={i} dangerouslySetInnerHTML={{__html:(()=>{try{return k.renderToString(part,{throwOnError:false})}catch{return part}})()}}/>
-    : <span key={i}>{part}</span>)}</>
+    : <span key={i}>{plainFormula(part)}</span>)}</>
 }
 
 function CountUp({to}:{to:number}){
@@ -411,12 +421,13 @@ export default function App(){
           <div className="pickerHead"><h3>Class {cls} · {subject} · {medium}</h3>
             <input placeholder="Sawal talash karein…" value={search} onChange={e=>setSearch(e.target.value)}/></div>
           <div className="seg types">{[['mcq','MCQ · 1'],['short','Short · 2'],['long','Long'],['quick','Quick Check · 2']].map(([t,l])=>
-            <button key={t} className={typeTab===t?'on':''} onClick={()=>setTypeTab(t)}>{l}</button>)}</div>
+            <button key={t} className={typeTab===t?'on':''} onClick={()=>setTypeTab(t)}>{l}{countBy(t)?` · ✓${countBy(t)}`:''}</button>)}</div>
+          <div className="pickSummary"><span>{visible.length} sawal</span><span>✓ {picked.length} Pick</span><span>{totalMarks} marks</span></div>
           <div className="ownRow"><input placeholder="Apna sawal likhein…" value={ownText} onChange={e=>setOwnText(e.target.value)}/>
             <button onClick={addOwn}>+ Shamil</button></div>
-          <div className="qlist">{visible.map(q=>
+          <div className="qlist">{visible.map((q,qi)=>
             <motion.article key={q.id} layout initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{duration:.3}} className={picked.some(x=>x.id===q.id)?'q picked':'q'} onClick={()=>togglePick(q)}>
-              <div><span className="tag">{q.section}</span><span className="tag soft">{q.chapter}</span></div>
+              <div className="qTop"><span className="qNo">{qi+1}</span><span className="tag">{q.section}</span><span className="tag soft">{q.chapter}</span></div>
               <p dir={medium==='Urdu'?'rtl':'ltr'}><Tex text={q.question}/></p>
               {medium==='Bilingual'&&pairOf(q)&&<p dir="rtl" className="urduLine"><Tex text={pairOf(q)!.question}/></p>}
               {q.options&&<ol className="opts">{q.options.map((o,i)=><li key={i}>{'ABCD'[i]}. <Tex text={o}/>{medium==='Bilingual'&&pairOf(q)?.options?.[i]?<span dir="rtl" className="urduLine"> · {pairOf(q)!.options![i]}</span>:null}</li>)}</ol>}
