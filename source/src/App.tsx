@@ -606,7 +606,7 @@ export default function App(){
           <p>Quarter, Half or Full Book — questions are selected automatically according to the board pattern, or pick your own. A print-ready paper with your institute name.</p>
           <div className="heroBtns"><button className="primary big" onClick={()=>goPage('make')}>Start Making a Paper →</button>
           <button className="ghost big" onClick={()=>goPage('past')}>View Past Papers</button></div></motion.div>
-          <motion.div className="heroCard" initial={{opacity:0,rotate:6,y:40}} animate={{opacity:1,rotate:0,y:0}} transition={{duration:.8,delay:.25,ease:[.22,1,.36,1]}}><div className="paperMock"><b>{institute||'Your Institute Name'}</b><span>Class 10 · Biology · Board Pattern</span>
+          <motion.div className="heroCard" initial={{opacity:0,rotate:6,y:40}} animate={{opacity:1,rotate:0,y:0}} transition={{duration:.8,delay:.25,ease:[.22,1,.36,1]}}><div className="paperMock"><b dir="auto">{institute||'Your Institute Name'}</b><span>Class 10 · Biology · Board Pattern</span>
             {['Q.1  Multiple Choice Questions  (20)','Q.2  Short Questions  (40)','Q.3  Long Questions  (40)'].map(s=><p key={s}>{s}</p>)}
             <div className="mockLine"/><div className="mockLine short"/></div></motion.div>
         </section>
@@ -857,7 +857,7 @@ export default function App(){
               .filter(sec=>sec.items.length)
         const sheetInner=<>
           {logo&&<img className="sheetLogo" src={logo} alt=""/>}
-          <h2>{institute||'Institute Name'}</h2><p className="sheetSub">APlusPaperGen by Shami Academy</p>
+          <h2 dir="auto">{institute||'Institute Name'}</h2><p className="sheetSub">APlusPaperGen by Shami Academy</p>
           <div className="sheetMeta"><span>CLASS: {cls}</span><span>SUBJECT: {subject}</span>
             <span>TIME: {paperTime||(boardSecs?patternFor(cls,subject)[1]:'—')}</span><span>MARKS: {totalMarks}</span></div>
           <p className="sheetDate">Date: {paperDate}</p>
@@ -887,7 +887,7 @@ export default function App(){
       {(()=>{ const pat=patternFor(esCls,esSubject)
         const mcqSec=pat[2].find((x:any)=>x[1]==='mcq'); const mcqN=mcqSec?mcqSec[2]:15
         const rtl=/urdu|islamiyat|tarjuma|pakistan|ikhlaqiyat|civics|home economics/i.test(esSubject)
-        const head=<><h2>{institute||'Institute Name'}</h2><p className="sheetSub">{esBoard}</p>
+        const head=<><h2 dir="auto">{institute||'Institute Name'}</h2><p className="sheetSub">{esBoard}</p>
           <div className="sheetMeta"><span>CLASS: {esCls}</span><span>SUBJECT: {esSubject}</span>
           <span>TIME: {pat[1]}</span><span>MARKS: {pat[0]}</span></div>
           <p className="studentLine">Name: __________________ &nbsp; Roll No: __________ &nbsp; Date: __________</p></>
