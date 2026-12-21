@@ -110,6 +110,9 @@ export default function App(){
   const [esBoard,setEsBoard]=useState('BISE Lahore'); const [esPreview,setEsPreview]=useState(false)
   const [esUsed,setEsUsed]=useState(()=>parseInt(localStorage.getItem('pgEsFreeUsed')||'0',10)||0)
   const [fontSize,setFontSize]=useState(14)
+  const [paperDate,setPaperDate]=useState(()=>new Date().toISOString().slice(0,10))
+  const [paperTime,setPaperTime]=useState('')
+  const [logo,setLogo]=useState(()=>localStorage.getItem('apg-logo')||'')
 
   useEffect(()=>{ fetch(`${BASE}/data/index.json`).then(r=>r.json()).then(setIndex).catch(()=>setErr('Question bank load nahi hua — internet check karein.')) },[])
   useEffect(()=>{ if(page==='material'&&!docs.length) fetch(`${BASE}/docs.json`).then(r=>r.json()).then(setDocs).catch(()=>{})
@@ -411,6 +414,13 @@ export default function App(){
               {i>0&&!premiumFor(cls)?'🔒 ':premiumFor(cls)?'👑 ':''}{name}</button>)}</div></>}
           <label>Institute ka naam</label>
           <input value={institute} onChange={e=>setInstitute(e.target.value)} placeholder="e.g. Shami Academy"/>
+          <label>Institute logo</label>
+          <input type="file" accept="image/*" onChange={e=>{const f=e.target.files?.[0];if(!f)return
+            const r=new FileReader();r.onload=()=>{const v=String(r.result);setLogo(v);try{localStorage.setItem('apg-logo',v)}catch{}};r.readAsDataURL(f)}}/>
+          {logo&&<button className="ghost wide" onClick={()=>{setLogo('');localStorage.removeItem('apg-logo')}}>Logo Hatayen</button>}
+          <label>Paper date / time</label>
+          <div className="dateRow"><input type="date" value={paperDate} onChange={e=>setPaperDate(e.target.value)}/>
+          <input placeholder="Time e.g. 2:00 Hours" value={paperTime} onChange={e=>setPaperTime(e.target.value)}/></div>
           <label>Long question ke har part ke marks</label>
           <input type="number" min={1} max={10} value={longPart} onChange={e=>setLongPart(+e.target.value||4)}/>
         </div>
@@ -452,6 +462,11 @@ export default function App(){
           <button className="primary wide" disabled={!picked.length} onClick={()=>setPreview(true)}>Paper Preview →</button>
           <button className="ghost wide" disabled={!picked.length} onClick={savePaper}>Save Paper</button>
           <button className="ghost wide" disabled={!picked.length} onClick={()=>{setPicked([]);setBoardSecs(null)}}>Tray Khali Karein</button>
+          {picked.length>0&&<><button className="ghost wide" onClick={()=>setPicked(shuffle(picked))}>🔀 Sawal Shuffle</button>
+          <div className="trayList">{picked.slice(0,30).map((q,i)=>
+            <div key={q.id+i}><span>{i+1}. {q.question.slice(0,42)}…</span>
+            <button onClick={()=>setPicked(picked.filter((_,j)=>j!==i))}>✕</button></div>)}
+            {picked.length>30&&<small>…aur {picked.length-30} sawal</small>}</div></>}
         </aside>
       </section>}
 
@@ -472,7 +487,8 @@ export default function App(){
 
       {page==='saved'&&<section className="panel"><div className="docGrid">
         {saved.map(s=><article key={s.id} className="docCard"><b>{s.title}</b><span>{s.date} · {s.questions?.length||0} sawal</span>
-          <button className="ghost" onClick={()=>{setCls(s.cls);setSubject(s.subject);setMedium(s.medium);setPicked(s.questions||[]);setPage('make')}}>Dobara Kholein</button></article>)}
+          <button className="ghost" onClick={()=>{setCls(s.cls);setSubject(s.subject);setMedium(s.medium);setPicked(s.questions||[]);setPage('make')}}>Dobara Kholein</button>
+          <button className="ghost" onClick={()=>{const next=saved.filter((x:any)=>x.id!==s.id);setSaved(next);localStorage.setItem('apg-saved',JSON.stringify(next))}}>Delete</button></article>)}
         {!saved.length&&<p className="empty">Abhi koi paper save nahi hua.</p>}</div></section>}
 
       {page==='esheet'&&<section className="panel">
@@ -539,9 +555,11 @@ export default function App(){
                   items:items.map(q=>({q,prefix:null as string|null,marks:marksOf(q,longPart)}))} })
               .filter(sec=>sec.items.length)
         const sheetInner=<>
+          {logo&&<img className="sheetLogo" src={logo} alt=""/>}
           <h2>{institute||'Institute Name'}</h2><p className="sheetSub">APlusPaperGen by Shami Academy</p>
           <div className="sheetMeta"><span>CLASS: {cls}</span><span>SUBJECT: {subject}</span>
-            <span>TIME: {boardSecs?patternFor(cls,subject)[1]:'—'}</span><span>MARKS: {totalMarks}</span></div>
+            <span>TIME: {paperTime||(boardSecs?patternFor(cls,subject)[1]:'—')}</span><span>MARKS: {totalMarks}</span></div>
+          <p className="sheetDate">Date: {paperDate}</p>
           <p className="studentLine">Name: __________________ &nbsp; Class: __________ &nbsp; Roll No: __________ &nbsp; Date: __________</p>
           {sections.map((sec,si)=><section key={si}>
             <h3 dir={rtl?'rtl':'ltr'}>{sec.title} <span>({sec.marks})</span></h3>
