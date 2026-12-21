@@ -257,3 +257,32 @@ html,body{overflow-x:hidden;max-width:100vw}
 .catDesc{color:#5b6f68;line-height:1.6;margin:-6px 0 16px}
 @media(max-width:1100px){.catGrid{grid-template-columns:1fr 1fr}}
 @media(max-width:760px){.catGrid{grid-template-columns:1fr 1fr;gap:10px}.catCard{padding:16px 13px}.catCard b{font-size:15px}.catCard p{font-size:12.5px}.catIcon{font-size:24px}}
+
+/* Clickable animated professional feature cards */
+.statCard{position:relative;background:linear-gradient(145deg,#0e4436,#0a2e26);color:#fff;border:1px solid #1d5a4a;border-radius:18px;padding:20px;text-align:left;overflow:hidden;transition:box-shadow .25s,border-color .25s}
+.statCard b{font-size:32px;color:#f2b33d;display:block}
+.statCard span{font-size:13px;opacity:.85}
+.statCard i{position:absolute;right:16px;bottom:12px;font-style:normal;font-weight:900;color:#f2b33d;transition:transform .25s}
+.statCard:hover{border-color:#f2b33d;box-shadow:0 16px 34px #0d3b3140}
+.statCard:hover i{transform:translateX(5px)}
+.catCard,.classCard{position:relative;overflow:hidden;padding-bottom:58px}
+.catCard::before,.classCard::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:linear-gradient(90deg,#0e7c66,#f2b33d,#e4572e);transform:scaleX(0);transform-origin:left;transition:transform .35s ease}
+.catCard::after,.classCard::after{content:"";position:absolute;top:0;bottom:0;width:55%;left:-70%;background:linear-gradient(105deg,transparent,#ffffff55,transparent);transform:skewX(-18deg);transition:left .6s ease;pointer-events:none}
+.catCard:hover::before,.classCard:hover::before{transform:scaleX(1)}
+.catCard:hover::after,.classCard:hover::after{left:120%}
+.catCard:hover,.classCard:hover{box-shadow:0 18px 38px #7a5b1e2b;border-color:#0e7c66}
+.catCard:focus-visible,.classCard:focus-visible,.statCard:focus-visible{outline:3px solid #f2b33d;outline-offset:3px}
+.catIcon{width:56px;height:56px;display:flex;align-items:center;justify-content:center;border-radius:16px;background:linear-gradient(145deg,#dff2ea,#fdf3df);box-shadow:inset 0 0 0 1px #e8ddc4;transition:transform .3s}
+.catCard:hover .catIcon{transform:translateY(-3px) rotate(-4deg) scale(1.06)}
+.catGrid .catCard:nth-child(2) .catIcon{background:linear-gradient(145deg,#e3ecff,#fdf3df)}
+.catGrid .catCard:nth-child(3) .catIcon{background:linear-gradient(145deg,#ffe9dd,#fff7dd)}
+.catGrid .catCard:nth-child(4) .catIcon{background:linear-gradient(145deg,#f3e4ff,#ffe9dd)}
+.catGrid .catCard:nth-child(5) .catIcon{background:linear-gradient(145deg,#dff2ea,#e3ecff)}
+.catGrid .catCard:nth-child(6) .catIcon{background:linear-gradient(145deg,#fff0f6,#fdf3df)}
+.catArrow{position:absolute;right:16px;bottom:14px;width:36px;height:36px;border-radius:50%;background:#0d3b31;color:#f2b33d;display:flex;align-items:center;justify-content:center;font-weight:900;transition:transform .25s,background .25s,color .25s}
+.catCard:hover .catArrow,.classCard:hover .catArrow{transform:translateX(4px);background:#e4572e;color:#fff}
+.docCard.clickable{cursor:pointer}
+.docCard.clickable:hover{box-shadow:0 16px 34px #7a5b1e24}
+.priceCard{transition:transform .25s,box-shadow .25s,border-color .25s}
+.priceCard:hover{transform:translateY(-5px);border-color:#f2b33d;box-shadow:0 18px 38px #7a5b1e26}
+@media(prefers-reduced-motion:reduce){.catCard::after,.classCard::after{display:none}.catIcon,.catArrow,.statCard i{transition:none}}
