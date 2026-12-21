@@ -435,7 +435,7 @@ export default function App(){
 
   return <div className="shell">
     <aside className="side">
-      <div className="brand"><img src={`${BASE}/logo.png`} alt=""/><div><b>APlusPaperGen</b><span>by Shami Academy</span></div></div>
+      <div className="brand"><img src={`${BASE}/logo-website.png`} alt=""/><div><b>APlusPaperGen</b><span>by Shami Academy</span></div></div>
       <nav>{nav.map(([p,icon,label])=><button key={p} className={page===p?'active':''} onClick={()=>setPage(p)}><i>{icon}</i>{label}</button>)}</nav>
       <div className="sideStat"><b>{index?index.total.toLocaleString():'…'}</b><span>questions · Classes 9–12</span></div>
       <a className="waBtn" href={WA} target="_blank">Contact on WhatsApp</a>
@@ -625,7 +625,7 @@ export default function App(){
       <footer className="siteFooter">
         <div className="footGrid">
           <div className="footBrand">
-            <div className="footLogo"><img src={`${BASE}/logo.png`} alt="APlusPaperGen logo"/><div><b>APlusPaperGen</b><span>by Shami Academy</span></div></div>
+            <div className="footLogo"><img src={`${BASE}/logo-website.png`} alt="APlusPaperGen logo"/><div><b>APlusPaperGen</b><span>by Shami Academy</span></div></div>
             <p>Board-pattern papers for Classes 9–12 in minutes — 65,458 questions, Past Papers, Pairing Scheme, Smart Syllabus and E-Sheets, in English, Urdu and Bilingual.</p>
             <a className="footWa" href={WA} target="_blank" rel="noreferrer">💬 WhatsApp: 0308 7179003</a>
           </div>
