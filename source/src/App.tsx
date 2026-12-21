@@ -3,7 +3,68 @@ import { motion, AnimatePresence, useInView } from 'framer-motion'
 import { PAIRING, GENERIC_PATTERNS, FB_KEY, FB_PROJ } from './legacy-data'
 
 const BASE = 'https://apluspapergen.online'
-const WA = 'https://wa.me/923087179003'
+
+// ---- Remote config: admin panel App Control (Firestore config/app, public read) ----
+// Same document the admin panel (admin.html) saves and the mobile app reads, so
+// announcement / maintenance / prices / WhatsApp / free chapters set in the
+// admin panel apply here too. Defaults are the current website values; they
+// are used until the fetch lands and if Firestore is unreachable. The config
+// is never cached in localStorage, so a deleted announcement cannot reappear
+// from stale cache.
+type AppConfig = { announcement:string; announcementOn:boolean; maintenance:boolean;
+  maintenanceMsg:string; price1:number; price3:number; price12:number;
+  oldPrice1:number; oldPrice3:number; oldPrice12:number; discountEn:string;
+  whatsapp:string; freeChapters:number }
+const CFG_DEFAULTS:AppConfig = { announcement:'', announcementOn:false, maintenance:false,
+  maintenanceMsg:'', price1:700, price3:1500, price12:5000,
+  oldPrice1:933, oldPrice3:2000, oldPrice12:6667,
+  discountEn:'25% OFF — First 100 Teachers Only', whatsapp:'923087179003', freeChapters:1 }
+function fsVal(v:any):any{
+  if(!v||typeof v!=='object') return undefined
+  if('stringValue' in v) return v.stringValue
+  if('booleanValue' in v) return v.booleanValue
+  if('integerValue' in v) return Number(v.integerValue)
+  if('doubleValue' in v) return Number(v.doubleValue)
+  return undefined }
+function parseConfig(fields:Record<string,any>):AppConfig{
+  const raw:Record<string,any>={}
+  ;(Object.keys(CFG_DEFAULTS) as (keyof AppConfig)[]).forEach(k=>{
+    const v=fsVal(fields[k]); if(v!==undefined&&v!==null) raw[k]=v })
+  const cfg:AppConfig={...CFG_DEFAULTS,...raw}
+  // Stale-price guard: the admin defaults used to be Rs 500/1,000/4,000
+  // (old prices 667/1,333/5,333), and config/app may still hold that exact
+  // triple from an earlier admin save. The website prices were raised to
+  // Rs 700/1,500/5,000 on 2026-12-21, so that exact old triple — with the
+  // old struck-through triple, or no struck-through prices saved at all —
+  // is treated as stale and the new defaults win instead of silently
+  // reverting the price rise. Any other prices saved in the admin panel
+  // (including 500/1,000/4,000 with different struck-through prices) are
+  // respected as a deliberate change.
+  const oldTriple = raw.price1===500&&raw.price3===1000&&raw.price12===4000
+  const oldStruck = raw.oldPrice1===undefined&&raw.oldPrice3===undefined&&raw.oldPrice12===undefined
+    || (raw.oldPrice1===667&&raw.oldPrice3===1333&&raw.oldPrice12===5333)
+  if(oldTriple&&oldStruck){
+    cfg.price1=CFG_DEFAULTS.price1; cfg.price3=CFG_DEFAULTS.price3; cfg.price12=CFG_DEFAULTS.price12
+    cfg.oldPrice1=CFG_DEFAULTS.oldPrice1; cfg.oldPrice3=CFG_DEFAULTS.oldPrice3; cfg.oldPrice12=CFG_DEFAULTS.oldPrice12 }
+  // Sanitise: a blank/invalid field must not break prices, links or locking.
+  ;(['price1','price3','price12','oldPrice1','oldPrice3','oldPrice12'] as const).forEach(k=>{
+    if(!(Number(cfg[k])>0)) cfg[k]=CFG_DEFAULTS[k] })
+  cfg.whatsapp=String(cfg.whatsapp||'').replace(/\D/g,'')
+  if(cfg.whatsapp.length<10) cfg.whatsapp=CFG_DEFAULTS.whatsapp
+  cfg.freeChapters=Number.isFinite(Number(cfg.freeChapters))?Math.min(30,Math.max(0,Math.floor(Number(cfg.freeChapters)))):CFG_DEFAULTS.freeChapters
+  cfg.announcement=String(cfg.announcement||'').trim()
+  cfg.maintenanceMsg=String(cfg.maintenanceMsg||'').trim()
+  // discountEn: a missing field keeps the default offer text; an explicitly
+  // saved empty string hides the discount banner (handled at render).
+  cfg.discountEn=String(cfg.discountEn??'').trim()
+  cfg.announcementOn=!!cfg.announcementOn&&!!cfg.announcement
+  cfg.maintenance=!!cfg.maintenance
+  return cfg }
+const waLink=(cfg:AppConfig)=>`https://wa.me/${cfg.whatsapp}`
+const waDisplay=(cfg:AppConfig)=>/^92\d{10}$/.test(cfg.whatsapp)
+  ? `0${cfg.whatsapp.slice(2,5)} ${cfg.whatsapp.slice(5)}` : `+${cfg.whatsapp}`
+const rs=(n:number)=>'Rs '+n.toLocaleString('en-US')
+const discountBadge=(cfg:AppConfig)=>cfg.discountEn.includes('—')?cfg.discountEn.split('—')[0].trim():'Special Offer'
 
 type Q = { id:string; class:string; subject:string; medium:string; chapter_no:number; chapter:string; section:string; type:string; question_no:number; question:string; options?:string[] }
 type SubjectInfo = { count:number; file:string; mediums:string[] }
@@ -199,6 +260,27 @@ export default function App(){
   const [paperTime,setPaperTime]=useState('')
   const [logo,setLogo]=useState(()=>localStorage.getItem('apg-logo')||'')
   const [viewer,setViewer]=useState<ViewerDoc|null>(null)
+  const [cfg,setCfg]=useState<AppConfig>(CFG_DEFAULTS)
+  const cfgFetchedAt=useRef(0)
+  useEffect(()=>{
+    let dead=false
+    const load=()=>{
+      if(Date.now()-cfgFetchedAt.current<15000) return // throttle refetches
+      cfgFetchedAt.current=Date.now()
+      fetch(`https://firestore.googleapis.com/v1/projects/${FB_PROJ}/databases/(default)/documents/config/app`,
+        {cache:'no-store',headers:{'Cache-Control':'no-cache'}})
+        .then(r=>r.ok?r.json():null)
+        .then(d=>{ if(!dead&&d) setCfg(parseConfig(d.fields||{})) })
+        .catch(()=>{}) }
+    load()
+    const onVis=()=>{ if(document.visibilityState==='visible') load() }
+    window.addEventListener('focus',load)
+    window.addEventListener('online',load)
+    document.addEventListener('visibilitychange',onVis)
+    return ()=>{ dead=true; window.removeEventListener('focus',load)
+      window.removeEventListener('online',load)
+      document.removeEventListener('visibilitychange',onVis) }
+  },[])
   const [docCls,setDocCls]=useState('all'); const [docQ,setDocQ]=useState('')
   // ---- Back navigation + scroll restore (phone/browser back steps back, never closes) ----
   const pageRef=useRef<Page>('home')
@@ -290,16 +372,21 @@ export default function App(){
     questions.filter(q=>q.medium===baseMedium&&q.chapter_no>0).forEach(q=>m.set(q.chapter_no,q.chapter))
     return [...m.entries()].sort((a,b)=>a[0]-b[0])
   },[questions,baseMedium])
+  // First cfg.freeChapters chapters of the subject are free; the rest need Premium.
+  const freeChapterNos = useMemo(()=>new Set(chapterList.slice(0,cfg.freeChapters).map(([no])=>no)),
+    [chapterList,cfg.freeChapters])
+  useEffect(()=>{ if(chapterList.length&&!premiumFor(cls))
+    setChapters(c=>c.filter(no=>freeChapterNos.has(no))) },[freeChapterNos])
   const visible = useMemo(()=> questions.filter(q=>{
     if(q.medium!==baseMedium) return false
     if(smart&&smartExcluded.has(q.id)) return false
-    if(mode!=='past'&&chapters.length&&!premiumFor(cls)&&chapters.some(c=>c!==chapterList[0]?.[0])&&q.chapter_no!==chapterList[0]?.[0]) return false
+    if(mode!=='past'&&!premiumFor(cls)&&q.chapter_no>0&&!freeChapterNos.has(q.chapter_no)) return false
     if(mode==='past') { if(!/past|model/i.test(q.section)) return false }
     else if(chapters.length && !chapters.includes(q.chapter_no)) return false
     if(normType(q.type)!==typeTab) return false
     if(search && !q.question.toLowerCase().includes(search.toLowerCase())) return false
     return true
-  }).slice(0,300),[questions,baseMedium,chapters,typeTab,search,mode,smart,smartExcluded,premiumPkg,cls])
+  }).slice(0,300),[questions,baseMedium,chapters,typeTab,search,mode,smart,smartExcluded,premiumPkg,cls,freeChapterNos])
 
   const totalMarks = boardSecs ? boardSecs.reduce((s,sec)=>s+sec.attempt*sec.each,0) : picked.reduce((s,q)=>s+marksOf(q,longPart),0)
   const countBy = (t:string)=>picked.filter(q=>normType(q.type)===t).length
@@ -308,7 +395,7 @@ export default function App(){
   function autoPick(){
     if(mode==='board'){ generateBoard(); return }
     setBoardSecs(null)
-    const pool=questions.filter(q=>q.medium===baseMedium&&!(smart&&smartExcluded.has(q.id))&&(mode==='past'?/past|model/i.test(q.section):(!chapters.length||chapters.includes(q.chapter_no))))
+    const pool=questions.filter(q=>q.medium===baseMedium&&!(smart&&smartExcluded.has(q.id))&&(mode==='past'?/past|model/i.test(q.section):((premiumFor(cls)||q.chapter_no===0||freeChapterNos.has(q.chapter_no))&&(!chapters.length||chapters.includes(q.chapter_no)))))
     const take=(t:string,n:number)=>{
       const all=pool.filter(q=>normType(q.type)===t)
       if(t==='short'&&(['9','11'] as string[]).includes(cls)){
@@ -498,7 +585,7 @@ export default function App(){
       <div className="brand"><img src={`${BASE}/logo-website.png`} alt=""/><div><b>APlusPaperGen</b><span>by Shami Academy</span></div></div>
       <nav>{nav.map(([p,icon,label])=><button key={p} className={page===p?'active':''} onClick={()=>setPage(p)}><i>{icon}</i>{label}</button>)}</nav>
       <div className="sideStat"><b>{index?index.total.toLocaleString():'…'}</b><span>questions · Classes 9–12</span></div>
-      <a className="waBtn" href={WA} target="_blank">Contact on WhatsApp</a>
+      <a className="waBtn" href={waLink(cfg)} target="_blank" rel="noreferrer">Contact on WhatsApp</a>
     </aside>
 
     <main>
@@ -509,6 +596,7 @@ export default function App(){
         <button className="primary" onClick={()=>goPage('make')}>+ New Paper</button></div>
       </motion.header>
       {err&&<div className="alert">{err}</div>}
+      {cfg.announcementOn&&cfg.announcement&&<div className="announcementBanner" role="status">📢 {cfg.announcement}</div>}
       {notice&&<div className="notice" onClick={()=>setNotice('')}>{notice} ✕</div>}
 
       {page==='home'&&<>
@@ -528,11 +616,11 @@ export default function App(){
           <motion.button className="statCard" variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={2} whileHover={{y:-5}} whileTap={{scale:.97}} onClick={()=>goPage('make')}><b>9–12</b><span>Classes</span><i>→</i></motion.button>
           <motion.button className="statCard" variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={3} whileHover={{y:-5}} whileTap={{scale:.97}} onClick={()=>goPage('make')}><b><CountUp to={6}/></b><span>Paper Styles</span><i>→</i></motion.button>
         </section>
-        <motion.button className="offerStrip" variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}}
+        {cfg.discountEn&&<motion.button className="offerStrip" variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}}
           whileHover={{y:-3}} whileTap={{scale:.98}} onClick={()=>goPage('premium')}>
-          <span className="offerBadge">25% OFF</span>
-          <span><b>First 100 Teachers Offer</b><small>25% discount on Premium — Matric &amp; Inter packages, limited seats</small></span>
-          <i>→</i></motion.button>
+          <span className="offerBadge">{discountBadge(cfg)}</span>
+          <span><b>{cfg.discountEn}</b><small>Premium — Matric &amp; Inter packages, limited seats</small></span>
+          <i>→</i></motion.button>}
         <h3 className="secTitle">Free Downloads</h3>
         <div className="catGrid">
           {DOC_CAT_KEYS.map((k,i)=>{const c=DOC_CATS[k];const n=docs.filter(d=>d.section===k).length
@@ -578,12 +666,15 @@ export default function App(){
             <button key={v} className={portion===v?'on':''} onClick={()=>setPortion(v as number)}>{l}</button>)}</div>
           <button className="ghost wide" onClick={()=>{const pat=patternFor(cls,subject)
             alert(`Pairing Scheme 2027 — Class ${cls} ${subject}\nTotal ${pat[0]} marks, Time ${pat[1]}\n\n`+pat[2].map((sec:any)=>`${sec[0]} — attempt ${sec[2]} x ${sec[3]} = ${sec[2]*sec[3]}`).join('\n'))}}>🔗 View Pairing Scheme 2027</button></>}
-          <label>Chapters <small>{premiumFor(cls)?'(👑 Premium — all unlocked)':'(first free, rest Premium)'}</small></label>
+          <label>Chapters <small>{premiumFor(cls)?'(👑 Premium — all unlocked)'
+            :cfg.freeChapters===0?'(all chapters Premium)'
+            :cfg.freeChapters===1?'(first chapter free, rest Premium)'
+            :`(first ${cfg.freeChapters} chapters free, rest Premium)`}</small></label>
           <div className="chapters">{chapterList.map(([no,name],i)=>
             <button key={no} className={chapters.includes(no)?'on':''} onClick={()=>{
-              if(i>0&&!premiumFor(cls)){goPage('premium');setNotice('This chapter requires Premium.');return}
+              if(i>=cfg.freeChapters&&!premiumFor(cls)){goPage('premium');setNotice('This chapter requires Premium.');return}
               setChapters(c=>c.includes(no)?c.filter(x=>x!==no):[...c,no])}}>
-              {i>0&&!premiumFor(cls)?'🔒 ':premiumFor(cls)?'👑 ':''}{name}</button>)}</div></>}
+              {i>=cfg.freeChapters&&!premiumFor(cls)?'🔒 ':premiumFor(cls)?'👑 ':''}{name}</button>)}</div></>}
           <label>Institute Name</label>
           <input value={institute} onChange={e=>setInstitute(e.target.value)} placeholder="e.g. Shami Academy"/>
           <label>Institute logo</label>
@@ -699,22 +790,22 @@ export default function App(){
         <div className="hero small"><div><span className="eyebrow">PREMIUM</span><h2>All chapters,<br/><em>without interruption.</em></h2>
         <p>Board Pattern, all chapters and unlimited E-Sheets. Activation on your Gmail, for one device.</p></div></div>
         {loginCard}
-        <motion.div className="offerBanner" initial={{opacity:0,y:18}} animate={{opacity:1,y:0}} transition={{duration:.5}}>
-          <span className="offerBadge">25% OFF</span>
-          <div><b>🎉 First 100 Teachers Offer</b>
-          <p>Special launch discount for the first 100 teachers — 25% OFF on every Premium package. Limited seats, offer ends when the first 100 teachers join.</p></div>
-        </motion.div>
+        {cfg.discountEn&&<motion.div className="offerBanner" initial={{opacity:0,y:18}} animate={{opacity:1,y:0}} transition={{duration:.5}}>
+          <span className="offerBadge">{discountBadge(cfg)}</span>
+          <div><b>🎉 {cfg.discountEn}</b>
+          <p>Special launch discount on every Premium package. Limited seats.</p></div>
+        </motion.div>}
         <h3 className="secTitle">Buy Premium</h3>
         <div className="priceGrid">
           {[['Matric','Classes 9 + 10'],['Inter','Classes 11 + 12']].map(([name,sub])=>
           <motion.article key={name} className="priceCard" whileHover={{y:-6}} transition={{type:'spring',stiffness:260,damping:20}}>
-            <span className="offTag">25% OFF · First 100 Teachers</span>
+            {cfg.discountEn&&<span className="offTag">{cfg.discountEn}</span>}
             <h3>{name} Package</h3><p>{sub}</p>
             <ul className="priceList">
-              <li><s>Rs 933</s> <b>Rs 700</b> / month</li>
-              <li><s>Rs 2,000</s> <b>Rs 1,500</b> / 3 months</li>
-              <li><s>Rs 6,667</s> <b>Rs 5,000</b> / year</li></ul>
-            <a className="primary wide center" href={`${WA}?text=${encodeURIComponent('Hello, I want APlusPaperGen '+name+' Premium with the First 100 Teachers 25% OFF offer.')}`} target="_blank">Buy on WhatsApp — 25% OFF</a>
+              <li><s>{rs(cfg.oldPrice1)}</s> <b>{rs(cfg.price1)}</b> / month</li>
+              <li><s>{rs(cfg.oldPrice3)}</s> <b>{rs(cfg.price3)}</b> / 3 months</li>
+              <li><s>{rs(cfg.oldPrice12)}</s> <b>{rs(cfg.price12)}</b> / year</li></ul>
+            <a className="primary wide center" href={`${waLink(cfg)}?text=${encodeURIComponent('Hello, I want APlusPaperGen '+name+' Premium'+(cfg.discountEn?' with the '+cfg.discountEn+' offer.':'.'))}`} target="_blank">{cfg.discountEn?'Buy on WhatsApp — '+discountBadge(cfg):'Buy on WhatsApp'}</a>
           </motion.article>)}
         </div></section>}
 
@@ -723,7 +814,7 @@ export default function App(){
           <div className="footBrand">
             <div className="footLogo"><img src={`${BASE}/logo-website.png`} alt="APlusPaperGen logo"/><div><b>APlusPaperGen</b><span>by Shami Academy</span></div></div>
             <p>Board-pattern papers for Classes 9–12 in minutes — 65,458 questions, Past Papers, Pairing Scheme, Smart Syllabus and E-Sheets, in English, Urdu and Bilingual.</p>
-            <a className="footWa" href={WA} target="_blank" rel="noreferrer">💬 WhatsApp: 0308 7179003</a>
+            <a className="footWa" href={waLink(cfg)} target="_blank" rel="noreferrer">💬 WhatsApp: {waDisplay(cfg)}</a>
           </div>
           <nav className="footCol" aria-label="Quick links"><h4>Quick Links</h4>
             {nav.map(([pg,,label])=><button key={pg} onClick={()=>{setPage(pg);window.scrollTo({top:0,behavior:'smooth'})}}>{label}</button>)}
@@ -828,5 +919,13 @@ export default function App(){
       })()}
     </div></motion.div>}
       {viewer&&<DocViewer doc={viewer} onClose={closeOverlay}/>}
+    {cfg.maintenance&&<div className="maintenanceOverlay" role="alertdialog" aria-label="Maintenance">
+      <div className="maintenanceCard">
+        <div className="maintenanceIcon">🛠️</div>
+        <h2>Under Maintenance</h2>
+        <p>{cfg.maintenanceMsg||'The website is temporarily unavailable for maintenance. Please try again shortly.'}</p>
+        <a className="waBtn maintenanceWa" href={waLink(cfg)} target="_blank" rel="noreferrer">Contact on WhatsApp</a>
+      </div>
+    </div>}
   </div>
 }
