@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { motion, AnimatePresence, useInView } from 'framer-motion'
 
 const BASE = 'https://apluspapergen.online'
 const WA = 'https://wa.me/923087179003'
@@ -14,6 +15,15 @@ const normType = (t:string) => ['general','exercise_short'].includes(t) ? 'short
 const marksOf = (q:Q, longPart:number) => normType(q.type)==='mcq' ? 1 : normType(q.type)==='long' ? longPart*2 : 2
 const shuffle = <T,>(a:T[]) => [...a].sort(()=>Math.random()-0.5)
 const isExercise = (q:Q) => /exercise|descriptive|numerical|multiple choice|short questions/i.test(q.section||'')
+
+function CountUp({to}:{to:number}){
+  const ref=useRef<HTMLSpanElement>(null); const inView=useInView(ref,{once:true}); const [n,setN]=useState(0)
+  useEffect(()=>{ if(!inView) return; const t0=performance.now()
+    const tick=(t:number)=>{ const k=Math.min(1,(t-t0)/1400); setN(Math.round(to*(1-Math.pow(1-k,3)))); if(k<1) requestAnimationFrame(tick) }
+    requestAnimationFrame(tick) },[inView,to])
+  return <span ref={ref}>{n.toLocaleString()}</span>
+}
+const fadeUp={hidden:{opacity:0,y:28},show:(i:number=0)=>({opacity:1,y:0,transition:{delay:i*0.09,duration:.55,ease:[.22,1,.36,1] as const}})}
 
 export default function App(){
   const [page,setPage]=useState<Page>('home')
@@ -115,43 +125,44 @@ export default function App(){
     </aside>
 
     <main>
-      <header className="top">
+      <motion.header className="top" key={page} initial={{opacity:0,y:-14}} animate={{opacity:1,y:0}} transition={{duration:.4}}>
         <div><h1>{page==='home'?'Assalam-o-Alaikum, Teacher Sahib':nav.find(n=>n[0]===page)?.[2]}</h1>
         <p>{page==='home'?'Board pattern paper, past papers aur E-Sheet — sab ek hi jagah.':'APlusPaperGen by Shami Academy'}</p></div>
         <button className="primary" onClick={()=>setPage('make')}>+ Naya Paper</button>
-      </header>
+      </motion.header>
       {err&&<div className="alert">{err}</div>}
       {notice&&<div className="notice" onClick={()=>setNotice('')}>{notice} ✕</div>}
 
       {page==='home'&&<>
-        <section className="hero">
-          <div><span className="eyebrow">PAIRING SCHEME 2027 · PUNJAB BOARDS</span>
+        <section className="hero"><div className="blob b1"/><div className="blob b2"/>
+          <motion.div variants={fadeUp} initial="hidden" animate="show"><span className="eyebrow">PAIRING SCHEME 2027 · PUNJAB BOARDS</span>
           <h2>Paper banana ab<br/><em>chand minute</em> ka kaam.</h2>
           <p>Quarter, Half ya Full Book — board pattern ke mutabiq sawal khud muntakhib hon, ya apni marzi se chunein. Institute ke naam ke saath print-ready paper.</p>
           <div className="heroBtns"><button className="primary big" onClick={()=>setPage('make')}>Paper Banana Shuru Karein →</button>
-          <button className="ghost big" onClick={()=>setPage('past')}>Past Papers Dekhein</button></div></div>
-          <div className="heroCard"><div className="paperMock"><b>{institute||'Your Institute Name'}</b><span>Class 10 · Biology · Board Pattern</span>
+          <button className="ghost big" onClick={()=>setPage('past')}>Past Papers Dekhein</button></div></motion.div>
+          <motion.div className="heroCard" initial={{opacity:0,rotate:6,y:40}} animate={{opacity:1,rotate:0,y:0}} transition={{duration:.8,delay:.25,ease:[.22,1,.36,1]}}><div className="paperMock"><b>{institute||'Your Institute Name'}</b><span>Class 10 · Biology · Board Pattern</span>
             {['Q.1  Multiple Choice Questions  (20)','Q.2  Short Questions  (40)','Q.3  Long Questions  (40)'].map(s=><p key={s}>{s}</p>)}
-            <div className="mockLine"/><div className="mockLine short"/></div></div>
+            <div className="mockLine"/><div className="mockLine short"/></div></motion.div>
         </section>
         <section className="stats">
-          <div><b>{index?.total.toLocaleString()||'65,458'}</b><span>Sawal Bank</span></div>
-          <div><b>765</b><span>Past Papers 2026</span></div>
-          <div><b>9–12</b><span>Classes</span></div>
-          <div><b>6</b><span>Paper Styles</span></div>
+          <motion.div variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={0}><b><CountUp to={index?.total||65458}/></b><span>Sawal Bank</span></motion.div>
+          <motion.div variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={1}><b><CountUp to={765}/></b><span>Past Papers 2026</span></motion.div>
+          <motion.div variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={2}><b>9–12</b><span>Classes</span></motion.div>
+          <motion.div variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={3}><b><CountUp to={6}/></b><span>Paper Styles</span></motion.div>
         </section>
+        <div className="marquee"><div className="marqueeTrack">{[...Array(2)].map((_,k)=><span key={k}>Biology ✦ Chemistry ✦ Physics ✦ Mathematics ✦ English ✦ Urdu ✦ Islamiyat ✦ Computer Science ✦ Pakistan Studies ✦ Tarjuma-tul-Quran ✦&nbsp;</span>)}</div></div>
         <h3 className="secTitle">Class chunein</h3>
         <div className="classGrid">{['9','10','11','12'].map(c=>
-          <button key={c} className="classCard" onClick={()=>{setCls(c);setSubject('');setPage('make')}}>
+          <motion.button key={c} className="classCard" variants={fadeUp} initial="hidden" whileInView="show" viewport={{once:true}} custom={+c-9} whileHover={{y:-6,scale:1.02}} whileTap={{scale:.97}} onClick={()=>{setCls(c);setSubject('');setPage('make')}}>
             <b>Class {c}</b><span>{index?.classes[c]?.total.toLocaleString()||''} sawal</span>
-            <small>{Object.keys(index?.classes[c]?.subjects||{}).length} subjects →</small></button>)}
+            <small>{Object.keys(index?.classes[c]?.subjects||{}).length} subjects →</small></motion.button>)}
         </div>
         <div className="featureGrid">
           {[['Board Pattern','Pairing Scheme 2027 ke mutabiq MCQ, Short aur Long ki taqseem.'],
             ['Past & Model Papers','2026 ke tamam Punjab boards ke asal papers, muft.'],
             ['E-Sheet Maker','Institute ke naam aur logo ke saath bubble sheet.'],
             ['Smart Syllabus','2026-27 ke deleted topics khud bahar.']].map(([t,d])=>
-            <article key={t}><h4>{t}</h4><p>{d}</p></article>)}
+            <motion.article key={t} variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} whileHover={{y:-5}}><h4>{t}</h4><p>{d}</p></motion.article>)}
         </div>
       </>}
 
@@ -189,12 +200,12 @@ export default function App(){
           <div className="ownRow"><input placeholder="Apna sawal likhein…" value={ownText} onChange={e=>setOwnText(e.target.value)}/>
             <button onClick={addOwn}>+ Shamil</button></div>
           <div className="qlist">{visible.map(q=>
-            <article key={q.id} className={picked.some(x=>x.id===q.id)?'q picked':'q'} onClick={()=>togglePick(q)}>
+            <motion.article key={q.id} layout initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{duration:.3}} className={picked.some(x=>x.id===q.id)?'q picked':'q'} onClick={()=>togglePick(q)}>
               <div><span className="tag">{q.section}</span><span className="tag soft">{q.chapter}</span></div>
               <p dir={medium==='Urdu'?'rtl':'ltr'}>{q.question}</p>
               {q.options&&<ol className="opts">{q.options.map((o,i)=><li key={i}>{'ABCD'[i]}. {o}</li>)}</ol>}
               <b className="pickMark">{picked.some(x=>x.id===q.id)?'✓ Chuna gaya':'+ Chunein'}</b>
-            </article>)}
+            </motion.article>)}
             {!visible.length&&<p className="empty">Is hisse mein sawal nahi mile.</p>}</div>
           </>}
         </div>
@@ -248,7 +259,7 @@ export default function App(){
         <span>Ye ek independent service hai, kisi board se wabasta nahi.</span></footer>
     </main>
 
-    {preview&&<div className="modal"><div className="sheetWrap">
+    {preview&&<motion.div className="modal" initial={{opacity:0}} animate={{opacity:1}}><motion.div className="sheetWrap" initial={{y:50,opacity:0}} animate={{y:0,opacity:1}} transition={{type:'spring',stiffness:120,damping:18}}>
       <div className="sheetBar"><button onClick={()=>setPreview(false)}>← Wapas</button>
         <button className="primary" onClick={()=>window.print()}>Print / PDF Save</button></div>
       <div className={`sheet ${paperStyle}`}>
@@ -261,6 +272,6 @@ export default function App(){
             <ol>{items.map(q=><li key={q.id}><span dir={medium==='Urdu'?'rtl':'ltr'}>{q.question}</span>
               <em>{marksOf(q,longPart)}</em>
               {q.options&&<div className="sheetOpts">{q.options.map((o,i)=><span key={i}>({'ABCD'[i]}) {o}</span>)}</div>}</li>)}</ol></section>})}
-      </div></div></div>}
+      </div></motion.div></motion.div>}
   </div>
 }
