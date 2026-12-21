@@ -528,6 +528,11 @@ export default function App(){
           <motion.button className="statCard" variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={2} whileHover={{y:-5}} whileTap={{scale:.97}} onClick={()=>goPage('make')}><b>9–12</b><span>Classes</span><i>→</i></motion.button>
           <motion.button className="statCard" variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={3} whileHover={{y:-5}} whileTap={{scale:.97}} onClick={()=>goPage('make')}><b><CountUp to={6}/></b><span>Paper Styles</span><i>→</i></motion.button>
         </section>
+        <motion.button className="offerStrip" variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}}
+          whileHover={{y:-3}} whileTap={{scale:.98}} onClick={()=>goPage('premium')}>
+          <span className="offerBadge">25% OFF</span>
+          <span><b>First 100 Teachers Offer</b><small>25% discount on Premium — Matric &amp; Inter packages, limited seats</small></span>
+          <i>→</i></motion.button>
         <h3 className="secTitle">Free Downloads</h3>
         <div className="catGrid">
           {DOC_CAT_KEYS.map((k,i)=>{const c=DOC_CATS[k];const n=docs.filter(d=>d.section===k).length
@@ -694,13 +699,23 @@ export default function App(){
         <div className="hero small"><div><span className="eyebrow">PREMIUM</span><h2>All chapters,<br/><em>without interruption.</em></h2>
         <p>Board Pattern, all chapters and unlimited E-Sheets. Activation on your Gmail, for one device.</p></div></div>
         {loginCard}
+        <motion.div className="offerBanner" initial={{opacity:0,y:18}} animate={{opacity:1,y:0}} transition={{duration:.5}}>
+          <span className="offerBadge">25% OFF</span>
+          <div><b>🎉 First 100 Teachers Offer</b>
+          <p>Special launch discount for the first 100 teachers — 25% OFF on every Premium package. Limited seats, offer ends when the first 100 teachers join.</p></div>
+        </motion.div>
         <h3 className="secTitle">Buy Premium</h3>
         <div className="priceGrid">
           {[['Matric','Classes 9 + 10'],['Inter','Classes 11 + 12']].map(([name,sub])=>
-          <article key={name} className="priceCard"><h3>{name} Package</h3><p>{sub}</p>
-            <ul><li>Rs 500 / month</li><li>Rs 1,000 / 3 months</li><li>Rs 4,000 / year</li></ul>
-            <a className="primary wide center" href={`${WA}?text=${encodeURIComponent('Hello, I want APlusPaperGen '+name+' Premium.')}`} target="_blank">Buy on WhatsApp</a>
-          </article>)}
+          <motion.article key={name} className="priceCard" whileHover={{y:-6}} transition={{type:'spring',stiffness:260,damping:20}}>
+            <span className="offTag">25% OFF · First 100 Teachers</span>
+            <h3>{name} Package</h3><p>{sub}</p>
+            <ul className="priceList">
+              <li><s>Rs 933</s> <b>Rs 700</b> / month</li>
+              <li><s>Rs 2,000</s> <b>Rs 1,500</b> / 3 months</li>
+              <li><s>Rs 6,667</s> <b>Rs 5,000</b> / year</li></ul>
+            <a className="primary wide center" href={`${WA}?text=${encodeURIComponent('Hello, I want APlusPaperGen '+name+' Premium with the First 100 Teachers 25% OFF offer.')}`} target="_blank">Buy on WhatsApp — 25% OFF</a>
+          </motion.article>)}
         </div></section>}
 
       <footer className="siteFooter">
@@ -714,9 +729,9 @@ export default function App(){
             {nav.map(([pg,,label])=><button key={pg} onClick={()=>{setPage(pg);window.scrollTo({top:0,behavior:'smooth'})}}>{label}</button>)}
           </nav>
           <nav className="footCol" aria-label="Legal"><h4>Legal</h4>
-            <a href={`${BASE}/privacy.html`}>Privacy Policy</a>
-            <a href={`${BASE}/terms.html`}>Terms &amp; Conditions</a>
-            <a href={`${BASE}/disclaimer.html`}>Disclaimer</a>
+            <a href={`${BASE}/privacy.html?v=61`}>Privacy Policy</a>
+            <a href={`${BASE}/terms.html?v=61`}>Terms &amp; Conditions</a>
+            <a href={`${BASE}/disclaimer.html?v=61`}>Disclaimer</a>
           </nav>
           <div className="footCol"><h4>For Teachers</h4>
             <p>Quarter, Half, 75% and Full Book board-pattern papers, your own institute name and logo on every paper, print-ready A4.</p>
