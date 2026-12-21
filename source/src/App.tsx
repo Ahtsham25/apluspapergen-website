@@ -415,7 +415,23 @@ export default function App(){
     setPicked(p=>[...p,q]); setOwnText('')
   }
 
-  const nav:[Page,string,string][]=[['home','⌂','Dashboard'],['make','✎','Make Paper'],['past','▤','Past Papers'],['material','▦','Board Material'],['saved','▣','Saved Papers'],['esheet','🫧','E-Sheet'],['premium','♛','Premium']]
+  const loginCard = (
+      <div className="panel loginCard" id="premium-login">
+        <h3 className="secTitle" style={{marginTop:0}}>👑 Premium Login</h3>
+        {premiumActive?<><p><b>Premium is active</b> — {premiumPkg}{premiumExp?` · Expiry ${premiumExp}`:''}</p>
+          <button className="ghost" onClick={logoutPremium}>Logout</button></>
+        :<><label>Your Gmail</label>
+          <input value={gmail} onChange={e=>setGmail(e.target.value)} placeholder="you@gmail.com"/>
+          <label>Password</label>
+          <input type="password" value={gpass} onChange={e=>setGpass(e.target.value)} placeholder="Password"/>
+          <button className="primary wide" onClick={premiumLogin}>🔐 Login with Gmail</button>
+          <button className="ghost wide" onClick={forgotPass}>🔑 Forgot Password</button></>}
+        {loginMsg&&<p className="loginMsg">{loginMsg}</p>}
+      </div>
+  )
+  const goPremiumLogin=()=>{ setPage('premium'); setTimeout(()=>document.getElementById('premium-login')?.scrollIntoView({behavior:'smooth',block:'start'}),80) }
+
+  const nav:[Page,string,string][]=[['home','⌂','Dashboard'],['make','✎','Make Paper'],['past','▤','Past Papers'],['material','▦','Board Material'],['saved','▣','Saved Papers'],['esheet','🫧','E-Sheet'],['premium','♛','Premium Login']]
 
   return <div className="shell">
     <aside className="side">
@@ -429,7 +445,8 @@ export default function App(){
       <motion.header className="top" key={page} initial={{opacity:0,y:-14}} animate={{opacity:1,y:0}} transition={{duration:.4}}>
         <div><h1>{page==='home'?'Welcome, Teacher':nav.find(n=>n[0]===page)?.[2]}</h1>
         <p>{page==='home'?'Board pattern papers, past papers and E-Sheets — all in one place.':'APlusPaperGen by Shami Academy'}</p></div>
-        <button className="primary" onClick={()=>setPage('make')}>+ New Paper</button>
+        <div className="topBtns"><button className="ghost premiumLoginBtn" onClick={goPremiumLogin}>{premiumActive?'👑 Premium Active':'👑 Premium Login'}</button>
+        <button className="primary" onClick={()=>setPage('make')}>+ New Paper</button></div>
       </motion.header>
       {err&&<div className="alert">{err}</div>}
       {notice&&<div className="notice" onClick={()=>setNotice('')}>{notice} ✕</div>}
@@ -590,22 +607,13 @@ export default function App(){
           <input value={institute} onChange={e=>setInstitute(e.target.value)} placeholder="e.g. Shami Academy"/>
           <button className="primary wide" onClick={openESheet}>🫧 Generate E-Sheet</button>
         </div>
-        <div className="panel loginCard">
-          <h3 className="secTitle" style={{marginTop:0}}>👑 Premium Login</h3>
-          {premiumActive?<><p><b>Premium is active</b> — {premiumPkg}{premiumExp?` · Expiry ${premiumExp}`:''}</p>
-            <button className="ghost" onClick={logoutPremium}>Logout</button></>
-          :<><label>Your Gmail</label>
-            <input value={gmail} onChange={e=>setGmail(e.target.value)} placeholder="you@gmail.com"/>
-            <label>Password</label>
-            <input type="password" value={gpass} onChange={e=>setGpass(e.target.value)} placeholder="Password"/>
-            <button className="primary wide" onClick={premiumLogin}>🔐 Login with Gmail</button>
-            <button className="ghost wide" onClick={forgotPass}>🔑 Forgot Password</button></>}
-          {loginMsg&&<p className="loginMsg">{loginMsg}</p>}
-        </div></section>}
+        {loginCard}</section>}
 
       {page==='premium'&&<section>
         <div className="hero small"><div><span className="eyebrow">PREMIUM</span><h2>All chapters,<br/><em>without interruption.</em></h2>
         <p>Board Pattern, all chapters and unlimited E-Sheets. Activation on your Gmail, for one device.</p></div></div>
+        {loginCard}
+        <h3 className="secTitle">Buy Premium</h3>
         <div className="priceGrid">
           {[['Matric','Classes 9 + 10'],['Inter','Classes 11 + 12']].map(([name,sub])=>
           <article key={name} className="priceCard"><h3>{name} Package</h3><p>{sub}</p>
