@@ -145,3 +145,27 @@ footer{color:#7a877f;font-size:13px;margin:36px 0 8px;display:flex;gap:8px;flex-
 .pickMark{position:absolute;left:15px;bottom:13px;display:inline-block;background:#e4572e;color:#fff;
  border-radius:999px;padding:6px 16px;font-size:13px;font-weight:800;box-shadow:0 4px 12px #e4572e40;z-index:2}
 .q.picked .pickMark{background:#0e7c66;box-shadow:0 4px 12px #0e7c6640}
+
+/* --- Pick interface redesign --- */
+.pickerHead h3{font-size:22px}
+.pickSummary{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.pickSummary span{background:#0d3b31;color:#fff;border-radius:999px;padding:6px 14px;font-size:12px;font-weight:800}
+.pickSummary span:nth-child(2){background:#e4572e}
+.seg.types button{padding:12px 10px;font-size:14px}
+.qlist{gap:14px}
+.q{border-radius:20px;padding:18px 18px 56px;box-shadow:0 6px 18px #7a5b1e14}
+.q:hover{transform:translateY(-2px);box-shadow:0 14px 28px #7a5b1e22}
+.q.picked{border-color:#0e7c66;background:#eefaf4;box-shadow:0 12px 26px #0e7c6630}
+.qTop{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.qNo{display:inline-flex;width:30px;height:30px;border-radius:50%;background:#f2b33d;color:#17352c;
+ align-items:center;justify-content:center;font-weight:900;font-size:13px;flex:0 0 auto}
+.q.picked .qNo{background:#0e7c66;color:#fff}
+.q p{font-size:16px}
+.opts{gap:9px;margin-top:12px}
+.opts li{background:#f6f2e9;border:1px solid #e6dfd0;border-radius:12px;padding:10px 13px;line-height:1.55}
+.q.picked .opts li{background:#fff}
+.pickMark{left:18px;bottom:15px;padding:8px 22px;font-size:14px}
+.ownRow input{border-radius:999px;padding:13px 18px}
+.ownRow button{border-radius:999px;padding:0 22px}
+.katex{font-size:1.05em}
+@media(max-width:760px){.opts{grid-template-columns:1fr}.q{padding:15px 15px 56px}.pickMark{left:15px}}
