@@ -14,7 +14,10 @@ Working: dashboard, class/subject/medium, chapters (first free, rest Premium per
 question picker (MCQ/Short/Long/Quick tabs, search, own question), Auto Pick (80% MCQ exercise,
 60% other, Long exercise-only, 2 Definitions, 4 Past Short for 9/11), marks tray, institute name,
 long part marks, paper preview (Board/Standard/Compact) + print/PDF, Past Papers browse,
-Board Material (Pairing/Smart/Model/PECTAA), Saved Papers (localStorage), Premium pricing + WhatsApp.
+Pairing Scheme / Smart Syllabus / Model Papers / Mock Exams & Test Series as separate front
+categories (sidebar + home Free Downloads cards; no single "Board Material" box), Saved Papers
+(localStorage), Premium pricing + WhatsApp. Back navigation: every page/overlay pushes a history
+entry, phone/browser back steps back and restores the previous scroll position.
 
 Ported 2026-12-21: Firebase Premium login/device binding (same users/<gmail> record),
 Board Pattern pairing-scheme generator (Quarter/Half/75/Full, 80% MCQ exercise, Long exercise-only,
