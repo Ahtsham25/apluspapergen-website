@@ -22,3 +22,5 @@ Board Pattern pairing-scheme generator (Quarter/Half/75/Full, 80% MCQ exercise, 
 6 paper versions (Board/Standard/Compact Table/Spacious/Landscape Double/Board Table),
 English/Urdu/Bilingual medium print, KaTeX formulas, Montserrat font, + Pick button.
 Admin panel remains the existing admin.html on the domain (unlinked).
+
+UI language rule (2026-12-21): website UI text is English only — no Roman Urdu (e.g. "New Paper", not "Naya Paper"). Urdu-medium/bilingual question content stays as-is.
