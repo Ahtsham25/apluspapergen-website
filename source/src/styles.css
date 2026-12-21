@@ -86,3 +86,22 @@ footer{color:#7a877f;font-size:13px;margin:36px 0 8px;display:flex;gap:8px;flex-
  .sheet{padding:24px 18px}.opts,.sheetOpts{grid-template-columns:1fr}
 }
 @media print{body *{visibility:hidden}.sheet,.sheet *{visibility:visible}.sheet{position:absolute;inset:0;box-shadow:none;border-radius:0}}
+
+/* --- Animation layer (Framer Motion + CSS) --- */
+.hero{position:relative;overflow:hidden}
+.blob{position:absolute;border-radius:50%;filter:blur(50px);opacity:.5;pointer-events:none;animation:drift 9s ease-in-out infinite alternate}
+.blob.b1{width:320px;height:320px;background:#ffd98a;top:-120px;right:8%}
+.blob.b2{width:260px;height:260px;background:#9fd8c6;bottom:-130px;left:32%;animation-delay:-4s}
+@keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(46px,30px) scale(1.15)}}
+.paperMock{animation:floaty 5s ease-in-out infinite}
+@keyframes floaty{0%,100%{transform:rotate(2deg) translateY(0)}50%{transform:rotate(1deg) translateY(-12px)}}
+.marquee{overflow:hidden;background:#0d3b31;color:#f2b33d;border-radius:999px;padding:11px 0;margin-top:18px;font-weight:700;letter-spacing:.04em}
+.marqueeTrack{display:flex;width:max-content;animation:scrollX 26s linear infinite}
+.marquee:hover .marqueeTrack{animation-play-state:paused}
+@keyframes scrollX{to{transform:translateX(-50%)}}
+.primary{transition:transform .15s,box-shadow .15s}.primary:hover{transform:translateY(-2px);box-shadow:0 14px 28px #e4572e40}
+.primary:active{transform:scale(.97)}
+.side nav button{transition:background .2s,transform .2s}.side nav button:hover{transform:translateX(4px)}
+.docCard{transition:transform .18s,border-color .18s}.docCard:hover{transform:translateY(-4px)}
+.q{transition:border-color .15s,background .15s,transform .15s}.q:active{transform:scale(.99)}
+@media(prefers-reduced-motion:reduce){.blob,.paperMock,.marqueeTrack{animation:none}}
