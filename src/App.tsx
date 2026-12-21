@@ -282,7 +282,7 @@ export default function App(){
       window.removeEventListener('online',load)
       document.removeEventListener('visibilitychange',onVis) }
   },[])
-  const [docCls,setDocCls]=useState('all'); const [docQ,setDocQ]=useState(''); const [docMedium,setDocMedium]=useState('English')
+  const [docCls,setDocCls]=useState('all'); const [docQ,setDocQ]=useState('')
   // ---- Back navigation + scroll restore (phone/browser back steps back, never closes) ----
   const pageRef=useRef<Page>('home')
   const navSeqRef=useRef(0)
@@ -747,14 +747,13 @@ export default function App(){
       {DOC_CAT_KEYS.includes(page as DocCat)&&(()=>{const cat=page as DocCat;const c=DOC_CATS[cat]
         const all=docs.filter(d=>d.section===cat)
         const classes=cat==='notes'?['9','10','11','12']:[...new Set(all.map(d=>d.class))].sort()
-        const items=all.filter(d=>(cat!=='notes'||(d.medium||'English')===docMedium)&&(docCls==='all'||d.class===docCls)&&(!docQ||(d.title+' '+(d.subject||'')).toLowerCase().includes(docQ.toLowerCase())))
+        const items=all.filter(d=>(cat!=='notes'||(d.medium||'English')==='English')&&(docCls==='all'||d.class===docCls)&&(!docQ||(d.title+' '+(d.subject||'')).toLowerCase().includes(docQ.toLowerCase())))
         return <section className="panel">
           <h3 className="secTitle" style={{marginTop:0}}>{c.icon} {c.title}</h3>
           <p className="catDesc">{c.desc}</p>
           <div className="pickerHead"><div className="seg">
             <button className={docCls==='all'?'on':''} onClick={()=>setDocCls('all')}>All Classes</button>
             {classes.map(cl=><button key={cl} className={docCls===cl?'on':''} onClick={()=>setDocCls(cl)}>Class {cl}</button>)}</div>
-            {cat==='notes'&&<div className="seg">{['English','Urdu'].map(m=><button key={m} className={docMedium===m?'on':''} onClick={()=>setDocMedium(m)}>{m} Medium</button>)}</div>}
             <input placeholder="Search…" value={docQ} onChange={e=>setDocQ(e.target.value)}/></div>
           <div className="docGrid">{items.map((d,i)=><article key={i} className="docCard clickable" onClick={()=>openOverlay('viewer',{title:d.title,url:d.url})}><b>{d.title}</b>
             <span>Class {d.class}{d.pages?` · ${d.pages} pages`:''} · FREE</span>
