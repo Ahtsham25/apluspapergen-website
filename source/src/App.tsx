@@ -579,11 +579,18 @@ export default function App(){
   )
   const goPremiumLogin=()=>{ goPage('premium'); setTimeout(()=>document.getElementById('premium-login')?.scrollIntoView({behavior:'smooth',block:'start'}),80) }
 
-  const nav:[Page,string,string][]=[['home','⌂','Dashboard'],['make','✎','Make Paper'],['past','▤','Past Papers'],['notes','📚','Notes'],['pairing','🔗','Pairing Scheme'],['smart','📘','Smart Syllabus'],['model','📄','Model Papers'],['test','📝','Mock Exams & Test Series'],['saved','▣','Saved Papers'],['esheet','🫧','E-Sheet'],['premium','♛','Premium Login']]
+  const nav:[Page,string,string][]=[['home','⌂','Dashboard'],['past','▤','Past Papers'],['notes','📚','Notes'],['pairing','🔗','Pairing Scheme'],['smart','📘','Smart Syllabus'],['model','📄','Model Papers'],['test','📝','Mock Exams & Test Series'],['saved','▣','Saved Papers'],['esheet','🫧','E-Sheet'],['premium','♛','Premium Login']]
+  const allNav:[Page,string,string][]=[['make','✎','Make Paper'],...nav]
 
   return <div className="shell">
     <aside className="side">
       <div className="brand"><img src={`${BASE}/logo-website.png`} alt=""/><div><b>APlusPaperGen</b><span>by Shami Academy</span></div></div>
+      <button className={'makePaperBtn'+(page==='make'?' active':'')} onClick={()=>goPage('make')}>
+        <span className="makePaperIcon">✎</span>
+        <span className="makePaperText"><b>Make Paper</b><small>Classes 9–12 · Board Pattern</small></span>
+        <span className="makePaperArrow">→</span>
+      </button>
+      <div className="navLabel">Free Downloads &amp; More</div>
       <nav>{nav.map(([p,icon,label])=><button key={p} className={page===p?'active':''} onClick={()=>setPage(p)}><i>{icon}</i>{label}</button>)}</nav>
       <div className="sideStat"><b>{index?index.total.toLocaleString():'…'}</b><span>questions · Classes 9–12</span></div>
       <a className="waBtn" href={waLink(cfg)} target="_blank" rel="noreferrer">Contact on WhatsApp</a>
@@ -591,10 +598,10 @@ export default function App(){
 
     <main>
       <motion.header className="top" key={page} initial={{opacity:0,y:-14}} animate={{opacity:1,y:0}} transition={{duration:.4}}>
-        <div><h1>{page==='home'?'Welcome, Teacher':nav.find(n=>n[0]===page)?.[2]}</h1>
+        <div><h1>{page==='home'?'Welcome, Teacher':allNav.find(n=>n[0]===page)?.[2]}</h1>
         <p>{page==='home'?'Board pattern papers, past papers and E-Sheets — all in one place.':'APlusPaperGen by Shami Academy'}</p></div>
         <div className="topBtns"><button className="ghost premiumLoginBtn" onClick={goPremiumLogin}>{premiumActive?'👑 Premium Active':'👑 Premium Login'}</button>
-        <button className="primary" onClick={()=>goPage('make')}>+ New Paper</button></div>
+        <button className="primary makeTopBtn" onClick={()=>goPage('make')}>✎ Make Paper</button></div>
       </motion.header>
       {err&&<div className="alert">{err}</div>}
       {cfg.announcementOn&&cfg.announcement&&<div className="announcementBanner" role="status">📢 {cfg.announcement}</div>}
@@ -605,11 +612,20 @@ export default function App(){
           <motion.div variants={fadeUp} initial="hidden" animate="show"><span className="eyebrow">PAIRING SCHEME 2027 · PUNJAB BOARDS</span>
           <h2>Make a paper in<br/><em>just minutes.</em></h2>
           <p>Quarter, Half or Full Book — questions are selected automatically according to the board pattern, or pick your own. A print-ready paper with your institute name.</p>
-          <div className="heroBtns"><button className="primary big" onClick={()=>goPage('make')}>Start Making a Paper →</button>
-          <button className="ghost big" onClick={()=>goPage('past')}>View Past Papers</button></div></motion.div>
+          <div className="heroBtns"><button className="primary heroMakeBtn" onClick={()=>goPage('make')}>✎ Make Paper →</button>
+          <button className="ghost" onClick={()=>goPage('past')}>View Past Papers</button></div></motion.div>
           <motion.div className="heroCard" initial={{opacity:0,rotate:6,y:40}} animate={{opacity:1,rotate:0,y:0}} transition={{duration:.8,delay:.25,ease:[.22,1,.36,1]}}><div className="paperMock"><b dir="auto">{institute||'Your Institute Name'}</b><span>Class 10 · Biology · Board Pattern</span>
             {['Q.1  Multiple Choice Questions  (20)','Q.2  Short Questions  (40)','Q.3  Long Questions  (40)'].map(s=><p key={s}>{s}</p>)}
             <div className="mockLine"/><div className="mockLine short"/></div></motion.div>
+        </section>
+        <section className="makeBlock">
+        <h3 className="secTitle makeBlockTitle">Select a Class to Make a Paper</h3>
+        <p className="makeBlockSub">Tap a class — Board Pattern, Own Pattern or Past / Model paper, ready to print.</p>
+        <div className="classGrid">{['9','10','11','12'].map(c=>
+          <motion.button key={c} className="classCard" variants={fadeUp} initial="hidden" whileInView="show" viewport={{once:true}} custom={+c-9} whileHover={{y:-6,scale:1.02}} whileTap={{scale:.97}} onClick={()=>{setCls(c);setSubject('');goPage('make')}}>
+            <b>Class {c}</b><span>{index?.classes[c]?.total.toLocaleString()||''} questions</span>
+            <small>{Object.keys(index?.classes[c]?.subjects||{}).length} subjects</small><span className="catArrow">→</span></motion.button>)}
+        </div>
         </section>
         <section className="stats">
           <motion.button className="statCard" variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={0} whileHover={{y:-5}} whileTap={{scale:.97}} onClick={()=>goPage('make')}><b><CountUp to={index?.total||65458}/></b><span>Question Bank</span><i>→</i></motion.button>
@@ -622,7 +638,7 @@ export default function App(){
           <span className="offerBadge">{discountBadge(cfg)}</span>
           <span><b>{cfg.discountEn}</b><small>Premium — Matric &amp; Inter packages, limited seats</small></span>
           <i>→</i></motion.button>}
-        <h3 className="secTitle">Free Downloads</h3>
+        <h3 className="secTitle moreTitle">Free Downloads &amp; More</h3>
         <div className="catGrid">
           {DOC_CAT_KEYS.map((k,i)=>{const c=DOC_CATS[k];const n=docs.filter(d=>d.section===k).length
             return <motion.button key={k} className="catCard" variants={fadeUp} initial='hidden' whileInView='show' viewport={{once:true}} custom={i}
@@ -641,12 +657,6 @@ export default function App(){
             <small>5 free on the website</small><span className="catArrow">→</span></motion.button>
         </div>
         <div className="marquee"><div className="marqueeTrack">{[...Array(2)].map((_,k)=><span key={k}>Biology ✦ Chemistry ✦ Physics ✦ Mathematics ✦ English ✦ Urdu ✦ Islamiyat ✦ Computer Science ✦ Pakistan Studies ✦ Tarjuma-tul-Quran ✦&nbsp;</span>)}</div></div>
-        <h3 className="secTitle">Select a Class</h3>
-        <div className="classGrid">{['9','10','11','12'].map(c=>
-          <motion.button key={c} className="classCard" variants={fadeUp} initial="hidden" whileInView="show" viewport={{once:true}} custom={+c-9} whileHover={{y:-6,scale:1.02}} whileTap={{scale:.97}} onClick={()=>{setCls(c);setSubject('');goPage('make')}}>
-            <b>Class {c}</b><span>{index?.classes[c]?.total.toLocaleString()||''} questions</span>
-            <small>{Object.keys(index?.classes[c]?.subjects||{}).length} subjects</small><span className="catArrow">→</span></motion.button>)}
-        </div>
       </>}
 
       {page==='make'&&<section className="work">
@@ -735,8 +745,8 @@ export default function App(){
       </section>}
 
       {page==='past'&&<section className="panel">
-        <div className="pickerHead"><div className="seg">{['9','11'].map(c=><button key={c} className={pastCls===c?'on':''} onClick={()=>setPastCls(c)}>Class {c}</button>)}
-          <button disabled>10 · Coming Soon</button><button disabled>12 · Coming Soon</button></div>
+        <div className="pickerHead"><div className="filterWrap"><span className="filterLabel">Filter by Class</span><div className="seg">{['9','11'].map(c=><button key={c} className={pastCls===c?'on':''} onClick={()=>setPastCls(c)}>Class {c}</button>)}
+          <button disabled>10 · Coming Soon</button><button disabled>12 · Coming Soon</button></div></div>
           <input placeholder="Search board or subject…" value={pastQ} onChange={e=>setPastQ(e.target.value)}/></div>
         <div className="docGrid">{past.filter(p=>p.class===pastCls&&(!pastQ||(p.board+p.subject).toLowerCase().includes(pastQ.toLowerCase()))).slice(0,120).map((p,i)=>
           <article key={i} className="docCard clickable" onClick={()=>openOverlay('viewer',{title:`${p.subject} — ${p.board} · ${p.group} · ${p.type}`,url:p.url})}><b>{p.subject}</b><span>{p.board} · {p.group} · {p.type}</span>
@@ -758,9 +768,9 @@ export default function App(){
         return <section className="panel">
           <h3 className="secTitle" style={{marginTop:0}}>{c.icon} {c.title}</h3>
           <p className="catDesc">{c.desc}</p>
-          <div className="pickerHead"><div className="seg">
+          <div className="pickerHead"><div className="filterWrap"><span className="filterLabel">Filter by Class</span><div className="seg">
             <button className={docCls==='all'?'on':''} onClick={()=>setDocCls('all')}>All Classes</button>
-            {classes.map(cl=><button key={cl} className={docCls===cl?'on':''} onClick={()=>setDocCls(cl)}>Class {cl}</button>)}</div>
+            {classes.map(cl=><button key={cl} className={docCls===cl?'on':''} onClick={()=>setDocCls(cl)}>Class {cl}</button>)}</div></div>
             <input placeholder="Search…" value={docQ} onChange={e=>setDocQ(e.target.value)}/></div>
           {cat==='model'?<>
             {!!boardItems.length&&<><h4 className="subCatTitle">Board Model Papers</h4>
@@ -828,7 +838,7 @@ export default function App(){
             <a className="footWa" href={waLink(cfg)} target="_blank" rel="noreferrer">💬 WhatsApp: {waDisplay(cfg)}</a>
           </div>
           <nav className="footCol" aria-label="Quick links"><h4>Quick Links</h4>
-            {nav.map(([pg,,label])=><button key={pg} onClick={()=>{setPage(pg);window.scrollTo({top:0,behavior:'smooth'})}}>{label}</button>)}
+            {allNav.map(([pg,,label])=><button key={pg} onClick={()=>{setPage(pg);window.scrollTo({top:0,behavior:'smooth'})}}>{label}</button>)}
           </nav>
           <nav className="footCol" aria-label="Legal"><h4>Legal</h4>
             <a href={`${BASE}/privacy.html?v=61`}>Privacy Policy</a>
