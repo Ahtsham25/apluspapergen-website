@@ -383,3 +383,19 @@ input{unicode-bidi:plaintext}
 .makePaperText b{font-size:20px;white-space:nowrap}
 .makePaperText small{white-space:nowrap}
 @media(max-width:760px){.makePaperText b{font-size:24px}.makePaperIcon{width:44px;height:44px;font-size:24px}}
+
+/* Ghazali discoverability: subcategory tabs at top of Model Papers */
+.subTabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 18px}
+.subTabs button{border:2px solid #cfd8cf;background:#fff;color:#0d3b31;border-radius:16px;
+ padding:16px 14px;font-weight:900;font-size:16px;cursor:pointer;transition:.18s;line-height:1.3}
+.subTabs button small{display:inline-block;background:#eef3ee;color:#47635a;border-radius:999px;
+ padding:2px 9px;font-size:12px;margin-left:4px;vertical-align:middle}
+.subTabs button:hover{transform:translateY(-2px);border-color:#0e7c66}
+.subTabs button.on{background:#0d3b31;color:#fff;border-color:#0d3b31;box-shadow:0 12px 26px #0d3b3138}
+.subTabs button.on small{background:#f2b33d;color:#17352c}
+.subTabs button.ghazaliTab{border-color:#e8b93c;background:#fff7dd;color:#6b4e00}
+.subTabs button.ghazaliTab.on{background:linear-gradient(120deg,#f2b33d,#e4572e);color:#241300;border-color:#e4572e;
+ box-shadow:0 14px 30px #e4572e45}
+.subTabs button.ghazaliTab.on small{background:#fff;color:#a33c14}
+.footGhazali{color:#f2b33d!important;font-weight:800!important}
+@media(max-width:560px){.subTabs button{font-size:14.5px;padding:14px 8px}}
