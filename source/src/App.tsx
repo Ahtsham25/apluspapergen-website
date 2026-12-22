@@ -69,16 +69,17 @@ const discountBadge=(cfg:AppConfig)=>cfg.discountEn.includes('—')?cfg.discount
 type Q = { id:string; class:string; subject:string; medium:string; chapter_no:number; chapter:string; section:string; type:string; question_no:number; question:string; options?:string[] }
 type SubjectInfo = { count:number; file:string; mediums:string[] }
 type IndexData = { total:number; classes:Record<string,{total:number;subjects:Record<string,SubjectInfo>}> }
-type Doc = { section:string; class:string; title:string; url:string; pages?:number }
+type Doc = { section:string; class:string; title:string; url:string; pages?:number; subject?:string; medium?:string; subcategory?:string; unit?:string; source?:string }
 type Past = { board:string; class:string; subject:string; group:string; type:string; url:string }
-type Page = 'home'|'make'|'past'|'pairing'|'smart'|'model'|'test'|'saved'|'premium'|'esheet'
-type DocCat = 'pairing'|'smart'|'model'|'test'
+type Page = 'home'|'make'|'past'|'notes'|'pairing'|'smart'|'model'|'test'|'saved'|'premium'|'esheet'
+type DocCat = 'notes'|'pairing'|'smart'|'model'|'test'
 const DOC_CATS:Record<DocCat,{title:string;icon:string;desc:string}>={
+  notes:{title:'Notes — Shami Academy',icon:'📚',desc:'Chapter-wise notes for Class 9 and 10 — content questions and solved exercise, Smart Syllabus 2026-27. Class 11 and 12 notes are Coming Soon.'},
   pairing:{title:'Pairing Scheme 2027',icon:'🔗',desc:'Chapter-wise MCQ, Short and Long distribution for every class — free to view and download.'},
   smart:{title:'Smart Syllabus 2026-27',icon:'📘',desc:'Official reduced syllabus — see which topics are included and which are deleted.'},
-  model:{title:'Model Papers',icon:'📄',desc:'Board model papers for Classes 9–12, subject by subject — free.'},
+  model:{title:'Model Papers',icon:'📄',desc:'Board model papers for Classes 9–12 and Ghazali Model Papers (unit by unit) — free.'},
   test:{title:'Mock Exams & Test Series',icon:'📝',desc:'PECTAA provided test series and mock exam papers for practice — free.'}}
-const DOC_CAT_KEYS:DocCat[]=['pairing','smart','model','test']
+const DOC_CAT_KEYS:DocCat[]=['notes','pairing','smart','model','test']
 type BoardSec = {label:string;attempt:number;each:number;items:{q:Q;prefix:string|null}[]}
 
 const normType = (t:string) => ['general','exercise_short'].includes(t) ? 'short' : t
@@ -317,7 +318,7 @@ export default function App(){
     else { setPreview(false); setEsPreview(false); setViewer(null) } }
   useEffect(()=>{
     if('scrollRestoration' in history) history.scrollRestoration='manual'
-    const valid:Page[]=['home','make','past','pairing','smart','model','test','saved','premium','esheet']
+    const valid:Page[]=['home','make','past','notes','pairing','smart','model','test','saved','premium','esheet']
     const h=location.hash.replace('#','')
     const initial:Page=h==='material'?'pairing':(valid.includes(h as Page)?h as Page:'home')
     entryRef.current={id:0,page:initial,overlay:null}; pageRef.current=initial
@@ -578,7 +579,7 @@ export default function App(){
   )
   const goPremiumLogin=()=>{ goPage('premium'); setTimeout(()=>document.getElementById('premium-login')?.scrollIntoView({behavior:'smooth',block:'start'}),80) }
 
-  const nav:[Page,string,string][]=[['home','⌂','Dashboard'],['make','✎','Make Paper'],['past','▤','Past Papers'],['pairing','🔗','Pairing Scheme'],['smart','📘','Smart Syllabus'],['model','📄','Model Papers'],['test','📝','Mock Exams & Test Series'],['saved','▣','Saved Papers'],['esheet','🫧','E-Sheet'],['premium','♛','Premium Login']]
+  const nav:[Page,string,string][]=[['home','⌂','Dashboard'],['make','✎','Make Paper'],['past','▤','Past Papers'],['notes','📚','Notes'],['pairing','🔗','Pairing Scheme'],['smart','📘','Smart Syllabus'],['model','📄','Model Papers'],['test','📝','Mock Exams & Test Series'],['saved','▣','Saved Papers'],['esheet','🫧','E-Sheet'],['premium','♛','Premium Login']]
 
   return <div className="shell">
     <aside className="side">
@@ -745,8 +746,15 @@ export default function App(){
 
       {DOC_CAT_KEYS.includes(page as DocCat)&&(()=>{const cat=page as DocCat;const c=DOC_CATS[cat]
         const all=docs.filter(d=>d.section===cat)
-        const classes=[...new Set(all.map(d=>d.class))].sort()
-        const items=all.filter(d=>(docCls==='all'||d.class===docCls)&&(!docQ||d.title.toLowerCase().includes(docQ.toLowerCase())))
+        const classes=cat==='notes'?['9','10','11','12']:[...new Set(all.map(d=>d.class))].sort()
+        const items=all.filter(d=>(cat!=='notes'||(d.medium||'English')==='English')&&(docCls==='all'||d.class===docCls)&&(!docQ||(d.title+' '+(d.subject||'')+' '+(d.subcategory||'')+' '+(d.unit||'')+' '+(d.medium||'')+' '+(d.source||'')).toLowerCase().includes(docQ.toLowerCase())))
+        const docCard=(d:Doc,i:number)=><article key={d.url+i} className="docCard clickable" onClick={()=>openOverlay('viewer',{title:d.title,url:d.url})}><b>{d.title}</b>
+            <span>Class {d.class}{d.medium?` · ${d.medium} Medium`:''}{d.unit?` · ${d.unit}`:''}{d.pages?` · ${d.pages} pages`:''} · FREE</span>
+            <div className="docBtns"><button className="primary" onClick={()=>openOverlay('viewer',{title:d.title,url:d.url})}>👁 View Online</button>
+            <a className="ghost" href={d.url} download target="_blank" rel="noreferrer" onClick={e=>e.stopPropagation()}>⬇ Download</a></div></article>
+        const boardItems=items.filter(d=>!d.subcategory)
+        const ghazaliItems=items.filter(d=>d.subcategory==='Ghazali Model Papers')
+        const ghazaliUnits=[...new Set(ghazaliItems.map(d=>d.unit||'Unit 1'))]
         return <section className="panel">
           <h3 className="secTitle" style={{marginTop:0}}>{c.icon} {c.title}</h3>
           <p className="catDesc">{c.desc}</p>
@@ -754,12 +762,15 @@ export default function App(){
             <button className={docCls==='all'?'on':''} onClick={()=>setDocCls('all')}>All Classes</button>
             {classes.map(cl=><button key={cl} className={docCls===cl?'on':''} onClick={()=>setDocCls(cl)}>Class {cl}</button>)}</div>
             <input placeholder="Search…" value={docQ} onChange={e=>setDocQ(e.target.value)}/></div>
-          <div className="docGrid">{items.map((d,i)=><article key={i} className="docCard clickable" onClick={()=>openOverlay('viewer',{title:d.title,url:d.url})}><b>{d.title}</b>
-            <span>Class {d.class}{d.pages?` · ${d.pages} pages`:''} · FREE</span>
-            <div className="docBtns"><button className="primary" onClick={()=>openOverlay('viewer',{title:d.title,url:d.url})}>👁 View Online</button>
-            <a className="ghost" href={d.url} download target="_blank" rel="noreferrer" onClick={e=>e.stopPropagation()}>⬇ Download</a></div></article>)}</div>
+          {cat==='model'?<>
+            {!!boardItems.length&&<><h4 className="subCatTitle">Board Model Papers</h4>
+            <div className="docGrid">{boardItems.map(docCard)}</div></>}
+            {!!ghazaliItems.length&&<><h4 className="subCatTitle">Ghazali Model Papers</h4>
+            {ghazaliUnits.map(u=><div key={u}><h5 className="unitTitle">{u}</h5>
+              <div className="docGrid">{ghazaliItems.filter(d=>(d.unit||'Unit 1')===u).map(docCard)}</div></div>)}</>}
+          </>:<div className="docGrid">{items.map(docCard)}</div>}
           {!docs.length&&<p className="empty">Loading {c.title}…</p>}
-          {!!docs.length&&!items.length&&<p className="empty">No files found.</p>}
+          {!!docs.length&&!items.length&&<p className="empty">{cat==='notes'&&['11','12'].includes(docCls)?`Class ${docCls} Notes — Coming Soon`:'No files found.'}</p>}
         </section>})()}
 
       {page==='saved'&&<section className="panel"><div className="docGrid">
