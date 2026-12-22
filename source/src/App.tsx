@@ -283,6 +283,7 @@ export default function App(){
       document.removeEventListener('visibilitychange',onVis) }
   },[])
   const [docCls,setDocCls]=useState('all'); const [docQ,setDocQ]=useState('')
+  const [modelSub,setModelSub]=useState<'board'|'ghazali'>('board')
   // ---- Back navigation + scroll restore (phone/browser back steps back, never closes) ----
   const pageRef=useRef<Page>('home')
   const navSeqRef=useRef(0)
@@ -320,7 +321,8 @@ export default function App(){
     if('scrollRestoration' in history) history.scrollRestoration='manual'
     const valid:Page[]=['home','make','past','notes','pairing','smart','model','test','saved','premium','esheet']
     const h=location.hash.replace('#','')
-    const initial:Page=h==='material'?'pairing':(valid.includes(h as Page)?h as Page:'home')
+    const initial:Page=h==='material'?'pairing':h==='ghazali-model-papers'?'model':(valid.includes(h as Page)?h as Page:'home')
+    if(h==='ghazali-model-papers') setModelSub('ghazali')
     entryRef.current={id:0,page:initial,overlay:null}; pageRef.current=initial
     if(initial!=='home') setPage(initial)
     try{ history.replaceState({apg:true,id:0,page:initial,overlay:null,scroll:0},'','#'+initial) }catch{}
@@ -577,6 +579,7 @@ export default function App(){
         {loginMsg&&<p className="loginMsg">{loginMsg}</p>}
       </div>
   )
+  const goGhazali=()=>{ setModelSub('ghazali'); setDocCls('all'); setDocQ(''); goPage('model'); try{history.replaceState(history.state,'','#ghazali-model-papers')}catch{}; window.scrollTo({top:0,behavior:'smooth'}) }
   const goPremiumLogin=()=>{ goPage('premium'); setTimeout(()=>document.getElementById('premium-login')?.scrollIntoView({behavior:'smooth',block:'start'}),80) }
 
   const nav:[Page,string,string][]=[['home','⌂','Dashboard'],['past','▤','Past Papers'],['notes','📚','Notes'],['pairing','🔗','Pairing Scheme'],['smart','📘','Smart Syllabus'],['model','📄','Model Papers'],['test','📝','Mock Exams & Test Series'],['saved','▣','Saved Papers'],['esheet','🫧','E-Sheet'],['premium','♛','Premium Login']]
@@ -765,21 +768,30 @@ export default function App(){
         const boardItems=items.filter(d=>!d.subcategory)
         const ghazaliItems=items.filter(d=>d.subcategory==='Ghazali Model Papers')
         const ghazaliUnits=[...new Set(ghazaliItems.map(d=>d.unit||'Unit 1'))]
+        const boardTotal=all.filter(d=>!d.subcategory).length
+        const ghazaliTotal=all.filter(d=>d.subcategory==='Ghazali Model Papers').length
         return <section className="panel">
           <h3 className="secTitle" style={{marginTop:0}}>{c.icon} {c.title}</h3>
           <p className="catDesc">{c.desc}</p>
+          {cat==='model'&&<div className="subTabs" role="tablist" aria-label="Model Papers type">
+            <button role="tab" aria-selected={modelSub==='board'} className={modelSub==='board'?'on':''}
+              onClick={()=>{setModelSub('board');setDocCls('all')}}>📄 Board Model Papers <small>{boardTotal}</small></button>
+            <button role="tab" aria-selected={modelSub==='ghazali'} className={'ghazaliTab'+(modelSub==='ghazali'?' on':'')}
+              onClick={()=>{setModelSub('ghazali');setDocCls('all');setDocQ('')}}>📘 Ghazali Model Papers <small>{ghazaliTotal}</small></button>
+          </div>}
           <div className="pickerHead"><div className="filterWrap"><span className="filterLabel">Filter by Class</span><div className="seg">
             <button className={docCls==='all'?'on':''} onClick={()=>setDocCls('all')}>All Classes</button>
             {classes.map(cl=><button key={cl} className={docCls===cl?'on':''} onClick={()=>setDocCls(cl)}>Class {cl}</button>)}</div></div>
             <input placeholder="Search…" value={docQ} onChange={e=>setDocQ(e.target.value)}/></div>
           {cat==='model'?<>
-            {!!boardItems.length&&<><h4 className="subCatTitle">Board Model Papers</h4>
+            {modelSub==='board'&&!!boardItems.length&&<><h4 className="subCatTitle">Board Model Papers</h4>
             <div className="docGrid">{boardItems.map(docCard)}</div></>}
-            {!!ghazaliItems.length&&<><h4 className="subCatTitle">Ghazali Model Papers</h4>
+            {modelSub==='ghazali'&&!!ghazaliItems.length&&<><h4 className="subCatTitle">Ghazali Model Papers — Class 10</h4>
             {ghazaliUnits.map(u=><div key={u}><h5 className="unitTitle">{u}</h5>
               <div className="docGrid">{ghazaliItems.filter(d=>(d.unit||'Unit 1')===u).map(docCard)}</div></div>)}</>}
           </>:<div className="docGrid">{items.map(docCard)}</div>}
           {!docs.length&&<p className="empty">Loading {c.title}…</p>}
+          {cat==='model'&&!!docs.length&&((modelSub==='ghazali'&&!ghazaliItems.length)||(modelSub==='board'&&!boardItems.length))&&<p className="empty">No files found.</p>}
           {!!docs.length&&!items.length&&<p className="empty">{cat==='notes'&&['11','12'].includes(docCls)?`Class ${docCls} Notes — Coming Soon`:'No files found.'}</p>}
         </section>})()}
 
@@ -839,6 +851,7 @@ export default function App(){
           </div>
           <nav className="footCol" aria-label="Quick links"><h4>Quick Links</h4>
             {allNav.map(([pg,,label])=><button key={pg} onClick={()=>{setPage(pg);window.scrollTo({top:0,behavior:'smooth'})}}>{label}</button>)}
+            <button className="footGhazali" onClick={goGhazali}>📘 Ghazali Model Papers</button>
           </nav>
           <nav className="footCol" aria-label="Legal"><h4>Legal</h4>
             <a href={`${BASE}/privacy.html?v=61`}>Privacy Policy</a>
