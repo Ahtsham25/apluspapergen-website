@@ -621,6 +621,7 @@ export default function App(){
             {['Q.1  Multiple Choice Questions  (20)','Q.2  Short Questions  (40)','Q.3  Long Questions  (40)'].map(s=><p key={s}>{s}</p>)}
             <div className="mockLine"/><div className="mockLine short"/></div></motion.div>
         </section>
+        <div className="marquee" aria-label="Subjects"><div className="marqueeTrack">{[...Array(2)].map((_,k)=><div className="marqueeSet" key={k} aria-hidden={k===1}>{[['🧬','Biology'],['🧪','Chemistry'],['⚛️','Physics'],['📐','Mathematics'],['🔤','English'],['✒️','Urdu'],['☪️','Islamiyat'],['💻','Computer Science'],['🌙','Pakistan Studies'],['📖','Tarjuma-tul-Quran']].map(([icon,name])=><span className="subjectPill" key={name}><i>{icon}</i>{name}</span>)}</div>)}</div></div>
         <section className="makeBlock">
         <h3 className="secTitle makeBlockTitle">Select a Class to Make a Paper</h3>
         <p className="makeBlockSub">Tap a class — Board Pattern, Own Pattern or Past / Model paper, ready to print.</p>
@@ -659,7 +660,6 @@ export default function App(){
             <p>Bubble sheet with your institute name and logo, print-ready.</p>
             <small>5 free on the website</small><span className="catArrow">→</span></motion.button>
         </div>
-        <div className="marquee"><div className="marqueeTrack">{[...Array(2)].map((_,k)=><span key={k}>Biology ✦ Chemistry ✦ Physics ✦ Mathematics ✦ English ✦ Urdu ✦ Islamiyat ✦ Computer Science ✦ Pakistan Studies ✦ Tarjuma-tul-Quran ✦&nbsp;</span>)}</div></div>
       </>}
 
       {page==='make'&&<section className="work">
